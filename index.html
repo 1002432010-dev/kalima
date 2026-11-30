@@ -225,7 +225,7 @@ function pasteBox(owner, big) {
 }
 // ================= AI helper: the teacher fills clear fields, copies a ready request, pastes the answer back =================
 // Every format uses " | " between the two sides, so maths like "5 - 3" is never split by mistake.
-const AI = { src: 'topic', kind: 'words', subject: 'English', topic: '', text: '', grade: '4', n: 10, lang: 'English', mean: 'Arabic', level: 'easy', notes: '' };
+const AI = { src: 'topic', kind: 'words', subject: 'English', topic: '', text: '', grade: '4', n: 'all', lang: 'English', mean: 'Arabic', level: 'easy', notes: '' };
 const AI_LANG = { English: 'الإنجليزية', Arabic: 'العربية', Hebrew: 'العبرية' };
 const AI_SUBJ = { English: 'إنجليزي', Arabic: 'عربي', Hebrew: 'عبري', Math: 'رياضيات', Science: 'علوم', History: 'تاريخ', Geography: 'جغرافيا', Religion: 'دين', Other: 'أخرى' };
 // what the teacher wants -> how the AI must answer
@@ -249,18 +249,21 @@ const AI_KINDS = {
 };
 const AI_SRC = { topic: 'موضوع أكتبه', image: 'صورة أو صفحة من الكتاب', text: 'نص ألصقه' };
 const AI_LEVEL = { easy: 'سهل', medium: 'متوسط', hard: 'صعب' };
+const LIST_KINDS = ['words', 'wordsonly', 'terms', 'sentences'];
+const aiN = () => AI.n !== 'all' ? AI.n : LIST_KINDS.includes(AI.kind) ? (AI.src === 'topic' ? '15' : 'ALL the') : (AI.src === 'topic' ? '15' : 'as many as the content supports (up to 30)');
+const aiNar = () => AI.n !== 'all' ? AI.n : AI.src === 'topic' ? '15' : LIST_KINDS.includes(AI.kind) ? 'كل' : 'أكبر عدد ممكن من';
 function aiPrompt() {
   const K_ = AI_KINDS[AI.kind], who = AI.grade ? `grade ${AI.grade} students` : 'school students', lvl = { easy: 'easy', medium: 'medium', hard: 'challenging' }[AI.level];
   let src = '';
   if (AI.src === 'topic') src = `Topic: ${AI.topic.trim() || '[write the topic here]'}.`;
   if (AI.src === 'image') src = 'I attached an image (a textbook page or worksheet). Use ONLY the content in the image. If it already shows words with their meanings, or questions, take them exactly as they appear.';
   if (AI.src === 'text') src = `Use ONLY this text:\n<<<\n${AI.text.trim() || '[paste the text here]'}\n>>>`;
-  return `You are an experienced teacher helping a colleague prepare a classroom activity.\nSubject: ${AI.subject}. Students: ${who}. Level: ${lvl}; match the vocabulary and difficulty to these students.\n${src}\n${K_.en(AI.n, AI.lang, AI.mean)}${AI.notes.trim() ? `\nThe teacher also asks: ${AI.notes.trim()}` : ''}\nCheck every answer is correct. Return ONLY the list in this format: no title, no explanations, no empty lines.`;
+  return `You are an experienced teacher helping a colleague prepare a classroom activity.\nSubject: ${AI.subject}. Students: ${who}. Level: ${lvl}; match the vocabulary and difficulty to these students.\n${src}\n${K_.en(aiN(), AI.lang, AI.mean)}${AI.n === 'all' && AI.src !== 'topic' ? '\nDo not skip any: include every item that appears in the content.' : ''}${AI.notes.trim() ? `\nThe teacher also asks: ${AI.notes.trim()}` : ''}\nCheck every answer is correct. Return ONLY the list in this format: no title, no explanations, no empty lines.`;
 }
 // what the request asks for, in the teacher's words
 function aiSummary() {
   const from = AI.src === 'topic' ? `عن «${esc(AI.topic.trim() || '…')}»` : AI.src === 'image' ? 'من الصورة التي سترفقها' : 'من النص الذي ألصقته';
-  return `سيطلب: ${AI_KINDS[AI.kind].sum(AI.n, AI_LANG[AI.lang], AI_LANG[AI.mean])}، ${from}، في مادة ${AI_SUBJ[AI.subject]}، لطلاب ${AI.grade ? 'الصف ' + AI.grade : 'المدرسة'}، بمستوى ${AI_LEVEL[AI.level]}.`;
+  return `سيطلب: ${AI_KINDS[AI.kind].sum(aiNar(), AI_LANG[AI.lang], AI_LANG[AI.mean])}، ${from}، في مادة ${AI_SUBJ[AI.subject]}، لطلاب ${AI.grade ? 'الصف ' + AI.grade : 'المدرسة'}، بمستوى ${AI_LEVEL[AI.level]}.`;
 }
 function aiModal(o) {
   const seg = (k, map) => `<div class="seg" style="flex-wrap:wrap">${Object.entries(map).map(([v, l]) => `<button type="button" class="${String(AI[k]) === String(v) ? 'on' : ''}" data-a="aiSet" data-k="${k}" data-v="${v}" data-o="${o}">${l}</button>`).join('')}</div>`;
@@ -281,7 +284,7 @@ function aiModal(o) {
         <label class="field"><span>${twoLang ? 'لغة الكلمات' : 'اللغة'}</span>${sel('aiLang', 'lang', langs, 120)}</label>
         ${twoLang ? `<label class="field"><span>لغة المعنى</span>${sel('aiMean', 'mean', langs, 120)}</label>` : ''}
         <label class="field"><span>الصف</span>${sel('aiGrade', 'grade', ['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(x => [x, x || '—']), 80)}</label>
-        <label class="field"><span>العدد</span>${sel('aiN', 'n', [5, 8, 10, 12, 15, 20].map(x => [x, x]), 75)}</label>
+        <label class="field"><span>العدد</span>${sel('aiN', 'n', [['all', 'الكل'], ...[5, 8, 10, 12, 15, 20, 30].map(x => [x, x])], 85)}</label>
         <label class="field"><span>المستوى</span>${sel('aiLevel', 'level', Object.entries(AI_LEVEL), 95)}</label></div>
       <label class="field"><span>ملاحظات إضافية (اختياري)</span><input class="in" id="aiNotes" dir="auto" value="${esc(AI.notes)}" placeholder="مثال: كلمات من 3 أو 4 حروف فقط · أسئلة عن الفهم · مسائل كلامية بالضرب"></label>
     </section>
