@@ -217,10 +217,13 @@ function quickAdd(owner, needs) {
 // ================= paste box: words, sentences or an exam, all at once =================
 const PASTE_EX = 'cat - قطة&#10;dog - كلب&#10;The cat is on the mat.&#10;&#10;أو امتحان:&#10;1. Which animal can fly?&#10;a) *bird&#10;b) fish&#10;c) cow&#10;d) dog';
 function pasteBox(owner, big) {
+  const k = owner === 'unit' || owner === 'act' ? kindOf(owner) : 'pairs';
+  const help = { pairs: 'كل عنصر في سطر: الكلمة ثم معناها، مثل <b dir="ltr">cat - قطة</b>. أو سؤال ثم جوابه.', pic: 'كلمة واحدة في كل سطر. بعد الإضافة تضع الصور، أو تضغط «ابحث عن صور تلقائياً».', audio: 'كلمة واحدة في كل سطر. الطالب سيسمعها ولن يراها مكتوبة.', questions: 'كل سؤال برقم، وتحته الأجوبة a) b) c) d) أو أ) ب) ج) د). ضع * قبل الجواب الصحيح.' }[k];
+  const ph = { pairs: 'cat - قطة&#10;dog - كلب&#10;bird - طائر', pic: 'cat&#10;dog&#10;bird&#10;fish', audio: 'cat&#10;dog&#10;bird&#10;fish', questions: '1. Which animal can fly?&#10;a) *bird&#10;b) fish&#10;c) cow&#10;d) dog' }[k];
   return `<section class="panel" style="display:flex;flex-direction:column;gap:12px;${big ? 'padding:24px;border:2px solid var(--brand-line)' : ''}">
     <div><div class="row"><h2 class="grow" style="${big ? 'font-size:22px' : 'font-size:17px'}">الصق كل المحتوى مرة واحدة</h2><button class="btn sm" data-a="aiOpen" data-o="${owner}" style="border-color:var(--brand-line);color:var(--brand)">✨ اطلب من الذكاء الاصطناعي</button></div>
-    <p class="muted" style="margin:6px 0 0">كل عنصر في سطر. كلمة ومعناها: <b dir="ltr">cat - قطة</b> · جملة كاملة في سطر · أو امتحان من Word بالأجوبة أ) ب) ج) د) وضع * قبل الجواب الصحيح.</p></div>
-    <textarea class="in" id="pasteInl" data-o="${owner}" dir="auto" style="min-height:${big ? 220 : 160}px;font-size:16px" placeholder="${PASTE_EX}"></textarea>
+    <p class="muted" style="margin:6px 0 0">${help}</p></div>
+    <textarea class="in" id="pasteInl" data-o="${owner}" dir="auto" style="min-height:${big ? 220 : 160}px;font-size:16px" placeholder="${ph}"></textarea>
     <div class="row"><span id="pasteHint" class="small muted grow">الصق أو اكتب، وKalima يفهم النوع تلقائياً.</span><button class="btn pri lg" data-a="pasteInl" data-o="${owner}">أضف المحتوى</button></div></section>`;
 }
 // ================= AI helper: the teacher fills clear fields, copies a ready request, pastes the answer back =================
@@ -424,35 +427,62 @@ function uStep1() {
         <label class="field"><span>الصف</span><select class="in" id="uGrade" style="width:160px">${['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${String(u.grade) === String(g) ? 'selected' : ''}>${g ? 'الصف ' + g : '—'}</option>`).join('')}</select></label></div>
     </section>`;
 }
+// ---------- content kinds decide which templates make sense, and which ready recipes to offer ----------
+const KIND_TPLS = {
+  pairs: ['flash', 'match', 'mcq', 'quiz', 'tf', 'type', 'spell', 'order', 'snake', 'pop', 'cross', 'wall', 'kicks', 'bus', 'race'],
+  pic: ['flash', 'match', 'mcq', 'quiz', 'wall', 'snake', 'tf'],
+  audio: ['mcq', 'quiz', 'wall', 'pop', 'snake', 'spell', 'type'],
+  questions: ['mcq', 'quiz', 'snake', 'wall', 'flash', 'match', 'tf', 'type', 'kicks', 'bus', 'race']
+};
+const KIND_RECIPES = {
+  pairs: [['مفردات', ['flash', 'match', 'kicks', 'quiz']], ['مراجعة', ['mcq', 'snake', 'wall', 'quiz']], ['ألعاب', ['kicks', 'pop', 'cross', 'race']]],
+  pic: [['الكلمة والصورة', ['flash', 'match', 'mcq', 'wall', 'quiz']], ['ألعاب', ['snake', 'wall', 'mcq', 'quiz']]],
+  audio: [['استماع', ['mcq', 'wall', 'pop', 'quiz']], ['إملاء', ['mcq', 'spell', 'type', 'quiz']]],
+  questions: [['تمرين ثم اختبار', ['mcq', 'snake', 'wall', 'quiz']], ['ألعاب', ['snake', 'kicks', 'race', 'quiz']]]
+};
+const KIND_CARDS = [['pairs', 'كلمة ومعنى', 'cat = قطة', 'لكل كلمة معناها، أو لكل سؤال جوابه'], ['pic', 'كلمة وصورة', 'cat = 🐱', 'الطالب يطابق الكلمة بالصورة'], ['audio', 'كلمة وصوت', '🔊 = cat', 'الطالب يسمع الكلمة ويجدها أو يكتبها'], ['questions', 'أسئلة بأربعة أجوبة', '? a b c d', 'سؤال وأربعة أجوبة، واحد صحيح']];
+const unitTpls = u => KIND_TPLS[u.content || 'pairs'].filter(id => K.fits(id, u.items) > 0 || !K.usable(u.items).length);
+// settings an activity needs for this kind of content (pictures on the bricks, for example)
+const actSettings = (u, t) => u.content === 'pic' && t === 'wall' ? { bricks: 'picture' } : {};
 function uStep2() {
-  const u = S.unit, n = K.usable(u.items).length, q = uNeeds(u) === 'questions';
-  const noAns = K.usable(u.items).length - K.answered(u.items).length;
-  return `${uHead('المحتوى', 'الكلمات أو الجمل أو الأسئلة التي ستعمل عليها كل أنشطة الوحدة.')}
-    ${u.items.length ? `<div class="row"><span class="chip" style="background:var(--ok-soft);color:var(--ok-ink);font-size:14px;padding:5px 12px">${n} ${q ? 'سؤال' : 'عنصر'}</span>
-        ${noAns ? `<span class="small muted">${noAns} بدون معنى أو جواب: تعمل فقط في «رتّب الجملة» إن كانت جملاً.</span>` : ''}<span class="grow"></span>
-        <button class="btn" data-a="pasteList" data-o="unit">${ic('plus', 16, 2)}الصق المزيد</button></div>
-      ${kindSeg('unit')}
-      ${itemsEditor(u.items, kindOf('unit'), 'unit')}`
-    : pasteBox('unit', true) + `<div class="row" style="justify-content:center;gap:10px"><span class="muted">أو أدخل بنفسك:</span>${Object.entries(KIND_NAMES).map(([v, l]) => `<button class="btn" data-a="uManual" data-v="${v}">${l}</button>`).join('')}</div>`}`;
+  const u = S.unit, n = K.usable(u.items).length, k = u.content;
+  if (!k && !u.items.length) return `${uHead('المحتوى', 'ما نوع المحتوى في هذه الوحدة؟ اختر واحداً، ثم أدخل المحتوى.')}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">${KIND_CARDS.map(([v, l, ex, d]) => `<button class="card" data-a="uPickKind" data-v="${v}" style="padding:20px;gap:10px;align-items:flex-start">
+      <span dir="ltr" style="font-size:22px;font-weight:700;color:var(--brand)">${ex}</span><b style="font-size:18px;font-weight:700">${l}</b><span class="small muted">${d}</span></button>`).join('')}</div>`;
+  const kn = KIND_NAMES[k || 'pairs'];
+  return `${uHead('المحتوى', n ? 'راجع المحتوى، وأضف الصور أو عدّل إن احتجت.' : 'أدخل المحتوى مرة واحدة، وكل أنشطة الوحدة تعمل عليه.')}
+    <div class="row"><span class="chip" style="background:var(--brand-soft);color:var(--brand);font-size:14px;padding:5px 12px">${kn}</span><button class="btn sm ghost" data-a="uChangeKind" style="color:var(--brand)">غيّر النوع</button>
+      <span class="grow"></span>${n ? `<span class="chip" style="background:var(--ok-soft);color:var(--ok-ink);font-size:14px;padding:5px 12px">${n} ${k === 'questions' ? 'سؤال' : 'عنصر'}</span><button class="btn" data-a="pasteList" data-o="unit">${ic('plus', 16, 2)}الصق المزيد</button><button class="btn" data-a="aiOpen" data-o="unit">✨ الذكاء الاصطناعي</button>` : ''}</div>
+    ${u.items.length ? itemsEditor(u.items, kindOf('unit'), 'unit')
+      : pasteBox('unit', true) + `<div class="row" style="justify-content:center"><button class="btn ghost" data-a="uManual" data-v="${k}" style="color:var(--brand)">أو أدخل بنفسك، عنصراً عنصراً</button></div>`}`;
 }
 function uStep3() {
-  const u = S.unit;
-  const recipe = r => `<button class="card" data-a="recipe" data-v="${r.id}" style="padding:16px;gap:10px"><b style="font-size:17px;font-weight:600">${r.name}</b>
-      <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px">${r.list.map((t, i) => `<li class="small" style="display:flex;gap:6px;align-items:center"><span class="muted" style="width:14px">${i + 1}</span>${chip(tpl(t).kind)}${tpl(t).name}</li>`).join('')}</ol></button>`;
+  const u = S.unit, k = u.content || 'pairs', ok = new Set(unitTpls(u));
+  const recipe = ([name, list], i) => { const l = list.filter(t => ok.has(t)); return `<button class="card" data-a="recipe" data-v="${i}" style="padding:16px;gap:10px"><b style="font-size:17px;font-weight:600">${name} <span class="muted small" style="font-weight:500">· ${l.length} أنشطة</span></b>
+      <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">${l.map((t, j) => `<li class="small" style="display:flex;gap:8px;align-items:center"><span class="muted" style="width:12px">${j + 1}</span><span class="art shot" style="width:46px;height:30px;border-radius:6px;border:0;background-image:url(${t}.jpg)"></span>${tpl(t).name}</li>`).join('')}</ol></button>`; };
   const fitNote = x => { const n = K.fits(x.template, u.items), all = K.usable(u.items).length, t = tpl(x.template);
-    if (!n) return `<span class="small" style="color:var(--bad)">لا يعمل مع المحتوى الحالي: ${t.needs === 'sentences' ? 'يحتاج جملاً من 3 كلمات أو أكثر' : 'يحتاج معنى أو جواباً لكل عنصر'}</span>`;
+    if (!n || !KIND_TPLS[k].includes(x.template)) return `<span class="small" style="color:var(--bad)">لا يناسب هذا المحتوى. اختر قالباً آخر من القائمة.</span>`;
     return n < all ? `<span class="small muted">يستعمل ${n} من ${all}</span>` : `<span class="small muted">${t.desc}</span>`; };
-  return `${uHead('الأنشطة', 'اختر وصفة جاهزة ثم عدّلها، أو أضف الأنشطة بنفسك. الطالب يراها بهذا الترتيب.')}
-    ${u.acts.length ? '' : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">${RECIPES.map(recipe).join('')}
-      <button class="card" data-a="uadd" style="padding:16px;gap:10px;border-style:dashed;border-color:#A99FEF;justify-content:center;align-items:center;color:var(--brand)">${ic('plus', 22, 2)}<b style="font-weight:600">أختار بنفسي</b></button></div>`}
+  return `${uHead('الأنشطة', u.acts.length ? 'الطالب يراها بهذا الترتيب. رتّبها بالأسهم، أو غيّر قالب أي نشاط، أو جرّبه.' : 'اختر مجموعة جاهزة تناسب محتواك، أو اختر الأنشطة بنفسك.')}
+    ${u.acts.length ? '' : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${KIND_RECIPES[k].map(recipe).join('')}
+      <button class="card" data-a="uadd" style="padding:16px;gap:10px;border-style:dashed;border-color:#A99FEF;justify-content:center;align-items:center;color:var(--brand)">${ic('plus', 22, 2)}<b style="font-weight:600">أختار الأنشطة بنفسي</b></button></div>`}
     ${u.acts.length ? `<ol class="panel flush list" style="margin:0;padding:0;list-style:none">${u.acts.map((x, i) => { const t = tpl(x.template); return `<li class="li">
       <div style="display:flex;flex-direction:column"><button class="ico" style="width:30px;height:24px;border:0" data-a="umove" data-id="${x.id}" data-v="-1" aria-label="لأعلى" ${i ? '' : 'disabled'}>${ic('up', 16)}</button><button class="ico" style="width:30px;height:24px;border:0" data-a="umove" data-id="${x.id}" data-v="1" aria-label="لأسفل" ${i < u.acts.length - 1 ? '' : 'disabled'}>${ic('down', 16)}</button></div>
-      <span style="width:28px;height:28px;border-radius:50%;background:var(--ground);display:grid;place-items:center;font-weight:700;font-size:14px">${i + 1}</span>${thumb(t.kind)}
+      <span style="width:28px;height:28px;border-radius:50%;background:var(--ground);display:grid;place-items:center;font-weight:700;font-size:14px">${i + 1}</span><span class="art shot" style="width:64px;height:42px;border-radius:8px;border:0;background-image:url(${t.id}.jpg)"></span>
       <div class="grow" style="min-width:180px"><b style="font-weight:600">${t.name}</b> ${chip(t.kind)}<div>${fitNote(x)}</div></div>
-      <select class="in" data-a="uswap" data-id="${x.id}" aria-label="غيّر القالب" style="width:160px;min-height:36px">${TEMPLATES.filter(o => !o.print).map(o => `<option value="${o.id}" ${o.id === x.template ? 'selected' : ''}>${o.name}</option>`).join('')}</select>
+      <select class="in" data-a="uswap" data-id="${x.id}" aria-label="غيّر القالب" style="width:160px;min-height:36px">${[...new Set([x.template, ...ok])].map(id => `<option value="${id}" ${id === x.template ? 'selected' : ''}>${tpl(id).name}</option>`).join('')}</select>
       <button class="btn sm" data-a="tryOne" data-id="${x.id}">${ic('play', 14)}جرّب</button>
       <button class="ico" data-a="udel" data-id="${x.id}" aria-label="حذف النشاط">${ic('trash', 16)}</button></li>`; }).join('')}</ol>
-      <div class="row"><button class="btn grow" data-a="uadd" style="border-style:dashed;border-color:#A99FEF;color:var(--brand);min-height:52px">${ic('plus', 18, 2)}أضف نشاطاً</button><button class="btn" data-a="uclear" style="min-height:52px">ابدأ من وصفة أخرى</button></div>` : ''}`;
+      <div class="row"><button class="btn grow" data-a="uadd" style="border-style:dashed;border-color:#A99FEF;color:var(--brand);min-height:52px">${ic('plus', 18, 2)}أضف نشاطاً</button><button class="btn" data-a="uclear" style="min-height:52px">ابدأ من جديد</button></div>` : ''}`;
+}
+// pick activities without leaving the unit: only templates that suit this content
+function uAddModal() {
+  const u = S.unit, list = unitTpls(u).map(tpl);
+  $('#modal').innerHTML = `<div class="overlay" data-a="mclose"><div class="sheet" style="width:min(820px,100%)"><div class="row"><h2 class="grow">أضف نشاطاً إلى الوحدة</h2><button class="ico" data-a="mclose" aria-label="إغلاق">${ic('x', 16)}</button></div>
+    <p class="small muted" style="margin:0">هذه القوالب تناسب محتوى الوحدة (${KIND_NAMES[u.content || 'pairs']}). اضغط قالباً لإضافته، وتستطيع إضافة أكثر من واحد.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${list.map(t => `<button class="card" data-a="uAddTpl" data-v="${t.id}" style="padding:0"><span class="art shot" style="height:96px;background-image:url(${t.id}.jpg)"></span>
+      <span class="body" style="padding:10px;gap:4px"><span class="row" style="gap:6px"><b class="grow" style="font-weight:600">${t.name}</b>${chip(t.kind)}</span><span class="small muted">${t.desc}</span></span></button>`).join('')}</div>
+    <div class="row"><span class="grow small muted" id="uAddCount">${u.acts.length} أنشطة في الوحدة</span><button class="btn pri" data-a="mclose">تم</button></div></div></div>`;
 }
 function uStep4() {
   const u = S.unit, doors = { practice: 0, test: 0, play: 0 }; u.acts.forEach(x => { const k = tpl(x.template).kind; if (doors[k] != null) doors[k]++; });
@@ -602,10 +632,11 @@ document.addEventListener('click', async e => {
     case 'go': go(v); break;
     case 'filter': S.filter = v; render(); break;
     case 'newActivity': S.tplFor = 'activity'; S.pick = 'mcq'; S.draft = null; go('tpl'); break;
-    case 'newUnit': S.unit = { id: uid(), title: '', subject: 'إنجليزي', grade: '', items: [], acts: [], order: true, testLast: false, settings: {}, content: 'pairs', by: DB.teacher(), created: Date.now() }; saveUnit(); S.ustep = 1; go('unit'); setTimeout(() => $('#uTitle') && $('#uTitle').focus(), 30); break;
+    case 'newUnit': S.unit = { id: uid(), title: '', subject: 'إنجليزي', grade: '', items: [], acts: [], order: true, testLast: false, settings: {}, content: '', by: DB.teacher(), created: Date.now() }; saveUnit(); S.ustep = 1; go('unit'); setTimeout(() => $('#uTitle') && $('#uTitle').focus(), 30); break;
     case 'ustep': S.ustep = +v; S.lastLink = null; render(); scrollTo(0, 0); break;
     case 'unext': { const u = S.unit;
       if (S.ustep === 1 && !(u.title || '').trim()) { toast('اكتب اسماً للوحدة'); $('#uTitle').focus(); return; }
+      if (S.ustep === 2 && !S.unit.content && !S.unit.items.length) { toast('اختر نوع المحتوى أولاً'); return; }
       if (S.ustep === 2) { const box = $('#pasteInl'); if (box && box.value.trim()) applyPaste('unit', box.value); if (!K.usable(u.items).length) { toast('أضف المحتوى أولاً'); return; } }
       S.ustep++; S.lastLink = null; render(); scrollTo(0, 0); break; }
     case 'uKind': S.unit.content = v; saveUnit(); render(); break;
@@ -636,7 +667,7 @@ document.addEventListener('click', async e => {
     case 'picUse': ownerItems(PIC.o).find(x => x.id === PIC.id)[PIC.f] = v; touch(PIC.o); PIC.id = null; renderPic(); render(); break;
     case 'picDel': ownerItems(PIC.o).find(x => x.id === PIC.id)[PIC.f] = ''; touch(PIC.o); PIC.id = null; renderPic(); render(); break;
     case 'pasteExam': case 'pasteList': openPaste(o); break;
-    case 'aiOpen': aiModal(o); break;
+    case 'aiOpen': { const k = o === 'unit' || o === 'act' ? kindOf(o) : ''; if (k === 'pic' || k === 'audio') AI.kind = 'wordsonly'; else if (k === 'questions' && !['questions', 'comp'].includes(AI.kind)) AI.kind = 'questions'; else if (k === 'pairs' && ['wordsonly', 'questions', 'comp'].includes(AI.kind)) AI.kind = 'words'; aiModal(o); break; }
     case 'login': loginModal(false); break;
     case 'acct': acctModal(); break;
     case 'logout': await KC.signOut(); $('#modal').innerHTML = ''; render(); toast('خرجت من حسابك'); break;
@@ -670,10 +701,14 @@ document.addEventListener('click', async e => {
     case 'openUnit': S.unit = DB.unit(id); S.ustep = S.unit.acts.length ? 3 : K.usable(S.unit.items).length ? 3 : 2; go('unit'); break;
     case 'shareUnit': S.unit = DB.unit(id) || S.unit; S.ustep = !K.usable(S.unit.items).length ? 2 : !S.unit.acts.length ? 3 : 4; if (S.ustep < 4) toast('أكمل المحتوى والأنشطة أولاً'); go('unit'); break;
     case 'mkUnitLink': S.lastLink = await makeLink('unit'); render(); toast('رابط الوحدة جاهز'); break;
-    case 'recipe': { const r = RECIPES.find(x => x.id === v); S.unit.acts = r.list.map(t => ({ id: uid(), template: t, settings: {} })); saveUnit(); render(); toast('أضيفت ' + r.list.length + ' أنشطة'); break; }
+    case 'recipe': { const u = S.unit, ok = new Set(unitTpls(u)), list = KIND_RECIPES[u.content || 'pairs'][+v][1].filter(t => ok.has(t)); u.acts = list.map(t => ({ id: uid(), template: t, settings: actSettings(u, t) })); saveUnit(); render(); toast('أضيفت ' + list.length + ' أنشطة'); break; }
+    case 'uPickKind': setKind('unit', v); break;
+    case 'uChangeKind': if (K.usable(S.unit.items).length) { $('#modal').innerHTML = `<div class="overlay" data-a="mclose"><div class="sheet" style="width:min(520px,100%)"><h2>غيّر نوع المحتوى</h2><p class="small muted" style="margin:0">المحتوى الحالي يبقى، وتتغيّر طريقة إدخاله والأنشطة المناسبة له.</p><div style="display:grid;gap:8px">${KIND_CARDS.map(([kv, l, ex]) => `<button class="btn" data-a="uSetKind" data-v="${kv}" style="justify-content:flex-start;gap:12px"><span dir="ltr" style="width:90px">${ex}</span>${l}</button>`).join('')}</div><button class="btn" data-a="mclose">إلغاء</button></div></div>`; } else { S.unit.content = ''; saveUnit(); render(); } break;
+    case 'uSetKind': $('#modal').innerHTML = ''; setKind('unit', v); break;
+    case 'uAddTpl': { const u = S.unit; u.acts.push({ id: uid(), template: v, settings: actSettings(u, v) }); saveUnit(); el.style.outline = '3px solid var(--ok)'; const c = $('#uAddCount'); if (c) c.textContent = u.acts.length + ' أنشطة في الوحدة · أضيف ' + tpl(v).name; render(); break; }
     case 'umove': { const arr = S.unit.acts, i = arr.findIndex(x => x.id === id), j = i + (+v); if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; saveUnit(); render(); break; }
     case 'udel': S.unit.acts = S.unit.acts.filter(x => x.id !== id); saveUnit(); render(); break;
-    case 'uadd': S.tplFor = 'unit'; S.pick = 'match'; S.view = 'tpl'; render(); scrollTo(0, 0); break;
+    case 'uadd': uAddModal(); break;
     case 'backUnit': S.tplFor = 'activity'; S.ustep = 3; go('unit'); break;
     case 'toUnitPick': { const us = DB.units(); $('#modal').innerHTML = `<div class="overlay" data-a="mclose"><div class="sheet"><div class="row"><h2 class="grow">أضف إلى وحدة</h2><button class="ico" data-a="mclose" aria-label="إغلاق">${ic('x', 16)}</button></div>
         <p class="small muted" style="margin:0">يُضاف القالب إلى الوحدة، ومحتوى النشاط يُنسخ إلى محتواها المشترك. النشاط الأصلي لا يتغير.</p>
@@ -710,7 +745,7 @@ document.addEventListener('change', e => {
   if (a === 'setc') { S.draft.settings = Object.assign({}, S.draft.settings, { [el.dataset.k]: el.checked }); saveDraft(); S.lastLink = null; render(); }
   if (a === 'sets') { S.draft.settings = Object.assign({}, S.draft.settings, { [el.dataset.k]: el.type === 'date' ? el.value : +el.value }); saveDraft(); S.lastLink = null; render(); }
   if (a === 'usetc') { S.unit.settings = Object.assign({}, S.unit.settings, { [el.dataset.k]: el.checked }); saveUnit(); S.lastLink = null; render(); }
-  if (a === 'uswap') { const x = S.unit.acts.find(y => y.id === el.dataset.id); x.template = el.value; saveUnit(); render(); }
+  if (a === 'uswap') { const x = S.unit.acts.find(y => y.id === el.dataset.id); x.template = el.value; x.settings = Object.assign({}, x.settings, actSettings(S.unit, el.value)); saveUnit(); render(); }
   if (el.id === 'uSubject') { S.unit.subject = el.value; saveUnit(); }
   if (el.id === 'uGrade') { S.unit.grade = el.value; saveUnit(); }
   if (el.id === 'uQ') { S.unit.content = el.checked ? 'questions' : 'pairs'; saveUnit(); render(); }
