@@ -84,7 +84,7 @@
   // one line = one item. A separator (Tab, " - ", "=", " : ") splits front and back; a line without one stays whole (a word or a sentence).
   const SEP = /\t+|\s+[-–—]\s+|\s*=\s*|\s+:\s+|\s*\|\s*/;
   function parseList(text) {
-    return String(text).split(/\r?\n/).map(l => l.trim().replace(/^(?:\d+|[٠-٩]+)\s*[\).]\s+/, '').replace(/^[•\-–*]\s+/, '')).filter(Boolean).map(l => { const m = l.split(SEP); return newItem((m[0] || '').trim(), m.slice(1).join(' ').trim()); });
+    return String(text).split(/\r?\n/).map(l => l.trim().replace(/^(?:\d+|[٠-٩]+)\s*[\).]\s+/, '').replace(/^[•\-–*]\s+/, '')).filter(Boolean).map(l => { const m = l.includes('|') ? [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|') + 1)] : l.split(SEP); return newItem((m[0] || '').trim(), m.slice(1).join(' ').trim()); });
   }
   // detect what was pasted: an exam (numbered questions with a) b) c) options), pairs, or single lines
   function parseAny(text) {
