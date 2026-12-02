@@ -329,8 +329,9 @@ async function autoPics(o) {
   const items = ownerItems(o).filter(it => ((it.q || '').trim() || (it.a || '').trim()) && !it.ai); if (!items.length) { toast('كل الكلمات لها صور'); return; }
   let got = 0; toast('جارٍ البحث عن ' + items.length + ' صورة…');
   for (const it of items) {
-    const w = enWord(it.q, it.a), l = K.scriptOf(w), tries = l === 'ar' ? [w, w.replace(/^ال/, '')] : [w];
-    for (const q of tries) { try { const r = await fetch(`https://api.arasaac.org/v1/pictograms/${l}/search/${encodeURIComponent(q)}`); if (r.ok) { const j = await r.json(); if (j[0]) { it.ai = `https://static.arasaac.org/pictograms/${j[0]._id}/${j[0]._id}_300.png`; got++; break; } } } catch (e) {} }
+    const w0 = enWord(it.q, it.a), w = await toEnglish(w0), l0 = K.scriptOf(w0);
+    const tries = [...new Set([[w, K.scriptOf(w)], [w0, l0], ...(l0 === 'ar' ? [[w0.replace(/^ال/, ''), 'ar']] : [])].map(x => x.join('\u0001')))].map(x => x.split('\u0001'));
+    for (const [q, l] of tries) { try { const r = await fetch(`https://api.arasaac.org/v1/pictograms/${l}/search/${encodeURIComponent(q)}`); if (r.ok) { const j = await r.json(); if (j[0]) { it.ai = `https://static.arasaac.org/pictograms/${j[0]._id}/${j[0]._id}_300.png`; got++; break; } } } catch (e) {} }
   }
   touch(o); render(); toast(got ? `أضيفت ${got} صورة. راجعها، واضغط أي صورة لتغييرها.` : 'لم أجد صوراً. جرّب كلمات بالإنجليزية.');
 }
@@ -592,8 +593,15 @@ function openPlay(payloadPromise) { payloadPromise.then(p => window.open(baseUrl
 
 // ================= picture picker =================
 const PIC = { o: null, id: null, f: null, tab: 'lib', q: '', ql: 'en', res: null, busy: false, err: '' };
+const TR = {};
+async function toEnglish(w) {
+  w = (w || '').trim(); if (!w || K.scriptOf(w) === 'en') return w; if (TR[w]) return TR[w];
+  const from = K.scriptOf(w) === 'he' ? 'he' : 'ar';
+  try { const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(w)}&langpair=${from}|en`); const j = await r.json(); const t = (j && j.responseData && j.responseData.translatedText || '').replace(/[.!?]+$/, '').replace(/^(a|an|the)\s+/i, '').trim(); if (t && K.scriptOf(t) === 'en' && t.length < 40) return (TR[w] = t.toLowerCase()); } catch (e) {}
+  return w;
+}
 const enWord = (...xs) => { const v = xs.map(x => (x || '').trim()).filter(Boolean); return v.find(x => K.scriptOf(x) === 'en') || v[0] || ''; };
-function openPic(o, id, f) { const it = ownerItems(o).find(x => x.id === id); Object.assign(PIC, { o, id, f, tab: 'lib', q: /^wi\d$/.test(f) ? enWord((it.w || [])[+f[2]]) : enWord(it.q, it.a), res: null, err: '' }); PIC.ql = K.scriptOf(PIC.q); renderPic(); if (PIC.q) libSearch(); }
+function openPic(o, id, f) { const it = ownerItems(o).find(x => x.id === id); Object.assign(PIC, { o, id, f, tab: 'lib', q: /^wi\d$/.test(f) ? enWord((it.w || [])[+f[2]]) : enWord(it.q, it.a), res: null, err: '' }); PIC.ql = K.scriptOf(PIC.q); renderPic(); if (!PIC.q) return; if (PIC.ql !== 'en') toEnglish(PIC.q).then(t => { if (K.scriptOf(t) === 'en') { PIC.q = t; PIC.ql = 'en'; } libSearch(); }); else libSearch(); }
 async function libSearch() {
   PIC.busy = true; PIC.err = ''; renderPic(); let ids = [];
   const v = PIC.ql === 'ar' ? [...new Set([PIC.q, PIC.q.replace(/^ال/, ''), PIC.q.replace(/^ال/, '').replace(/ة$/, 'ه')])] : [PIC.q];
@@ -698,7 +706,7 @@ document.addEventListener('click', async e => {
     case 'openLink': window.open($('#linkUrl').value, '_blank'); break;
     case 'toPrint': case 'unitPrint': case 'libPrint': {
       const src = a === 'unitPrint' ? S.unit : a === 'libPrint' ? libEntries().acts.find(x => x.id === id) : S.draft;
-      try { const old = JSON.parse(localStorage.getItem('kl:print') || '{}'); localStorage.setItem('kl:print', JSON.stringify(Object.assign(old, { title: src.title || '', items: K.usable(src.items).map(i => ({ id: i.id, text: i.q, img: i.qi })) }))); } catch (er) {}
+      try { const old = JSON.parse(localStorage.getItem('kl:print') || '{}'); localStorage.setItem('kl:print', JSON.stringify(Object.assign(old, { title: src.title || '', items: K.usable(src.items).map(i => ({ id: i.id, text: i.q || i.a, img: i.qi || i.ai || '' })) }))); } catch (er) {}
       window.open(baseUrl() + 'print.html', '_blank'); break; }
     case 'openAct': S.draft = DB.activity(id); S.tplFor = 'activity'; go('edit'); break;
     case 'useAct': S.draft = DB.activity(id); S.way = tpl(S.draft.template).print ? 'print' : 'link'; S.tplFor = 'activity'; go('use'); break;
