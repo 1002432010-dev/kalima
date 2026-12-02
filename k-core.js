@@ -61,8 +61,10 @@
   // four options: the right answer plus the teacher's wrong answers, filled from other items when missing
   function options(item, pool) {
     const right = { t: item.a, i: item.ai, ok: true };
-    const own = (item.w || []).filter(x => x && x.trim() && norm(x) !== norm(item.a)).map(t => ({ t, i: '', ok: false }));
-    const others = shuffle(pool.filter(p => p.id !== item.id && norm(p.a) !== norm(item.a))).map(p => ({ t: p.a, i: p.ai, ok: false }));
+    const key = o => norm(o.t) + '|' + (o.i || ''), rk = key(right);
+    const own = (item.w || []).map((t, k) => ({ t: t || '', i: (item.wi || [])[k] || '', ok: false })).filter(o => (o.t.trim() || o.i) && key(o) !== rk && !(o.t && !o.i && norm(o.t) === norm(item.a)));
+    // empty wrong answers are taken from the other questions' answers (their words or their pictures)
+    const others = shuffle(pool.filter(p => p.id !== item.id && (p.a || p.ai) && key({ t: p.a, i: p.ai }) !== rk && !(p.a && norm(p.a) === norm(item.a)))).map(p => ({ t: p.a || '', i: p.ai || '', ok: false }));
     const seen = new Set([norm(item.a)]), wrong = [];
     for (const o of [...own, ...others]) { const k = norm(o.t) + '|' + (o.i ? o.i.slice(-24) : ''); if (!seen.has(k)) { seen.add(k); wrong.push(o); } if (wrong.length === 3) break; }
     return shuffle([right, ...wrong]);

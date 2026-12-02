@@ -160,15 +160,18 @@ function footTpl() {
 
 // ================= item editor (activities and units share it) =================
 // four answer slots that stay where the teacher put them; the green one is the right answer, a click on any circle moves the green there
-const slotsOf = it => { const S = (it.w || ['', '', '']).slice(0, 3); while (S.length < 3) S.push(''); const p = Math.min(Math.max(+it.p || 0, 0), 3); S.splice(p, 0, it.a || ''); return { S, p }; };
+const slotsOf = it => { const S = (it.w || ['', '', '']).slice(0, 3), I = (it.wi || ['', '', '']).slice(0, 3); while (S.length < 3) S.push(''); while (I.length < 3) I.push(''); const p = Math.min(Math.max(+it.p || 0, 0), 3); S.splice(p, 0, it.a || ''); I.splice(p, 0, it.ai || ''); return { S, I, p }; };
+// picture fields: "qi", "ai", or "wi0".."wi2" for the pictures of wrong answers
+const picGet = (it, f) => /^wi\d$/.test(f) ? ((it.wi || [])[+f[2]] || '') : (it[f] || '');
+const picSet = (it, f, v) => { if (/^wi\d$/.test(f)) { it.wi = (it.wi || ['', '', '']).slice(); while (it.wi.length < 3) it.wi.push(''); it.wi[+f[2]] = v; } else it[f] = v; };
 function ansSlots(it, owner) {
-  const { S, p } = slotsOf(it);
+  const { S, I, p } = slotsOf(it);
   return S.map((t, j) => j === p ? `<div class="row" style="flex-wrap:nowrap;gap:6px;padding:4px;border-radius:10px;background:var(--ok-soft);border:2px solid #0F8A5F">
       <span title="الجواب الصحيح" style="width:26px;height:26px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;flex:none">${ic('check', 14, 3)}</span>
       <input class="in" dir="auto" data-a="itxt" data-o="${owner}" data-id="${it.id}" data-f="a" value="${esc(t)}" placeholder="الجواب الصحيح" style="border:0;background:transparent;min-height:36px">${imgBtn(it, 'ai', owner, true)}</div>`
     : `<div class="row" style="flex-wrap:nowrap;gap:6px;padding:4px;border-radius:10px;border:2px solid var(--line)">
       <button class="mkr" data-a="mkRight" data-o="${owner}" data-id="${it.id}" data-k="${j}" title="هذا هو الجواب الصحيح" aria-label="هذا هو الجواب الصحيح">${ic('check', 13, 3)}</button>
-      <input class="in" dir="auto" data-a="iw" data-o="${owner}" data-id="${it.id}" data-k="${j < p ? j : j - 1}" value="${esc(t)}" placeholder="جواب خاطئ (اختياري)" style="border:0;background:transparent;min-height:36px"></div>`).join('');
+      <input class="in" dir="auto" data-a="iw" data-o="${owner}" data-id="${it.id}" data-k="${j < p ? j : j - 1}" value="${esc(t)}" placeholder="جواب خاطئ (اختياري)" style="border:0;background:transparent;min-height:36px">${imgBtn(it, 'wi' + (j < p ? j : j - 1), owner, true)}</div>`).join('');
 }
 const KIND_NAMES = { pairs: 'كلمة ومعنى', pic: 'كلمة وصورة', audio: 'كلمة وصوت', questions: 'أسئلة بأربعة أجوبة' };
 const kindOf = o => o === 'unit' ? (S.unit.content || 'pairs') : (S.draft.content || (tpl(S.draft.template).needs === 'questions' ? 'questions' : 'pairs'));
@@ -190,7 +193,7 @@ function itemsEditor(items, needs, owner) {
         <input class="in" dir="auto" data-a="itxt" data-o="${owner}" data-id="${it.id}" data-f="a" value="${esc(it.a)}" placeholder="المعنى أو الجواب" style="border:0;background:transparent;min-height:36px">${imgBtn(it, 'ai', owner, true)}</div>`}
     </div></article>`).join('')}
     <button class="btn" data-a="iadd" data-o="${owner}" style="border-style:dashed;border-color:#A99FEF;color:var(--brand);min-height:52px">${ic('plus', 18, 2)}${q ? 'سؤال جديد' : 'عنصر جديد'}</button>
-    ${q ? '<p class="small muted" style="margin:0">الجواب الصحيح في الخانة الخضراء. لتغييره اضغط الدائرة بجانب أي جواب آخر. الأجوبة تُخلط للطالب تلقائياً. إذا تركت الأجوبة الخاطئة فارغة، يأخذها Kalima من أجوبة الأسئلة الأخرى.</p>' : ''}</div>`;
+    ${q ? '<p class="small muted" style="margin:0">الجواب الصحيح في الخانة الخضراء. لتغييره اضغط الدائرة بجانب أي جواب آخر. لكل جواب تستطيع وضع كلمة أو صورة أو الاثنتين. الأجوبة تُخلط للطالب تلقائياً. إذا تركت الأجوبة الخاطئة فارغة، يأخذها Kalima من أجوبة الأسئلة الأخرى.</p>' : ''}</div>`;
 }
 // word + picture, or word + sound: one line per word
 function wordEditor(items, kind, owner) {
@@ -205,7 +208,7 @@ function wordEditor(items, kind, owner) {
     <button class="btn" data-a="iadd" data-o="${owner}" style="border-style:dashed;border-color:#A99FEF;color:var(--brand);min-height:52px">${ic('plus', 18, 2)}كلمة جديدة</button></div>`;
 }
 function imgBtn(it, f, owner, flat) {
-  return `<button class="ico" data-a="pic" data-o="${owner}" data-id="${it.id}" data-f="${f}" aria-label="صورة" style="${flat ? 'border:0;background:transparent;' : ''}${it[f] ? 'width:44px;height:38px;padding:2px' : ''}">${it[f] ? `<span class="frame" style="width:100%;height:100%"><img src="${esc(it[f])}" alt=""></span>` : ic('img', 18)}</button>`;
+  return `<button class="ico" data-a="pic" data-o="${owner}" data-id="${it.id}" data-f="${f}" aria-label="صورة" style="${flat ? 'border:0;background:transparent;' : ''}${picGet(it, f) ? 'width:44px;height:38px;padding:2px' : ''}">${picGet(it, f) ? `<span class="frame" style="width:100%;height:100%"><img src="${esc(picGet(it, f))}" alt=""></span>` : ic('img', 18)}</button>`;
 }
 function quickAdd(owner, needs) {
   return `<section class="panel" style="display:flex;flex-direction:column;gap:6px"><h2 style="font-size:16px;margin-bottom:4px">أضف بسرعة</h2>
@@ -587,7 +590,7 @@ function openPlay(payloadPromise) { payloadPromise.then(p => window.open(baseUrl
 
 // ================= picture picker =================
 const PIC = { o: null, id: null, f: null, tab: 'lib', q: '', ql: 'en', res: null, busy: false, err: '' };
-function openPic(o, id, f) { const it = ownerItems(o).find(x => x.id === id); Object.assign(PIC, { o, id, f, tab: 'lib', q: (f === 'ai' ? it.a : it.q) || it.q || '', res: null, err: '' }); PIC.ql = K.scriptOf(PIC.q); renderPic(); if (PIC.q) libSearch(); }
+function openPic(o, id, f) { const it = ownerItems(o).find(x => x.id === id); Object.assign(PIC, { o, id, f, tab: 'lib', q: (f === 'ai' ? it.a : /^wi\d$/.test(f) ? (it.w || [])[+f[2]] : it.q) || it.q || '', res: null, err: '' }); PIC.ql = K.scriptOf(PIC.q); renderPic(); if (PIC.q) libSearch(); }
 async function libSearch() {
   PIC.busy = true; PIC.err = ''; renderPic(); let ids = [];
   const v = PIC.ql === 'ar' ? [...new Set([PIC.q, PIC.q.replace(/^ال/, ''), PIC.q.replace(/^ال/, '').replace(/ة$/, 'ه')])] : [PIC.q];
@@ -606,10 +609,10 @@ function renderPic() {
   if (PIC.tab === 'ai') inner = `<div class="panel" style="background:var(--brand-soft);border-color:var(--brand-line)">توليد الصور بالذكاء الاصطناعي متاح لمشتركي Pro. قريباً.</div>`;
   $('#modal').innerHTML = `<div class="overlay" data-a="picClose"><div class="sheet" role="dialog" aria-modal="true" aria-label="صورة"><div class="row"><h2 class="grow" dir="auto">صورة: ${esc(PIC.f === 'ai' ? it.a : it.q)}</h2><button class="ico" data-a="picClose" aria-label="إغلاق">${ic('x', 16)}</button></div>
     <div class="tabs">${[['lib', 'مكتبة الصور'], ['up', 'رفع أو لصق'], ['ai', 'توليد بالذكاء الاصطناعي · PRO']].map(([k, l]) => `<button class="${PIC.tab === k ? 'on' : ''}" data-a="picTab" data-v="${k}" style="font-size:15px">${l}</button>`).join('')}</div>${inner}
-    ${it[PIC.f] ? '<button class="btn danger ghost" data-a="picDel" style="align-self:flex-start">إزالة الصورة</button>' : ''}</div></div>`;
+    ${picGet(it, PIC.f) ? '<button class="btn danger ghost" data-a="picDel" style="align-self:flex-start">إزالة الصورة</button>' : ''}</div></div>`;
 }
 function fileToImg(f) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = rej; fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .86)); }; im.onerror = rej; im.src = fr.result; }; fr.readAsDataURL(f); }); }
-async function setPicFile(f) { if (!f || !/^image\//.test(f.type)) return; try { const u = await fileToImg(f); ownerItems(PIC.o).find(x => x.id === PIC.id)[PIC.f] = u; touch(PIC.o); PIC.id = null; renderPic(); render(); } catch (e) { toast('تعذر قراءة الصورة'); } }
+async function setPicFile(f) { if (!f || !/^image\//.test(f.type)) return; try { const u = await fileToImg(f); picSet(ownerItems(PIC.o).find(x => x.id === PIC.id), PIC.f, u); touch(PIC.o); PIC.id = null; renderPic(); render(); } catch (e) { toast('تعذر قراءة الصورة'); } }
 
 // paste dialogs
 function openPaste(o) {
@@ -664,8 +667,8 @@ document.addEventListener('click', async e => {
     case 'picClose': PIC.id = null; renderPic(); break;
     case 'picTab': PIC.tab = v; renderPic(); break;
     case 'picGo': PIC.q = $('#picQ').value; PIC.ql = $('#picL').value; libSearch(); break;
-    case 'picUse': ownerItems(PIC.o).find(x => x.id === PIC.id)[PIC.f] = v; touch(PIC.o); PIC.id = null; renderPic(); render(); break;
-    case 'picDel': ownerItems(PIC.o).find(x => x.id === PIC.id)[PIC.f] = ''; touch(PIC.o); PIC.id = null; renderPic(); render(); break;
+    case 'picUse': picSet(ownerItems(PIC.o).find(x => x.id === PIC.id), PIC.f, v); touch(PIC.o); PIC.id = null; renderPic(); render(); break;
+    case 'picDel': picSet(ownerItems(PIC.o).find(x => x.id === PIC.id), PIC.f, ''); touch(PIC.o); PIC.id = null; renderPic(); render(); break;
     case 'pasteExam': case 'pasteList': openPaste(o); break;
     case 'aiOpen': { const k = o === 'unit' || o === 'act' ? kindOf(o) : ''; if (k === 'pic' || k === 'audio') AI.kind = 'wordsonly'; else if (k === 'questions' && !['questions', 'comp'].includes(AI.kind)) AI.kind = 'questions'; else if (k === 'pairs' && ['wordsonly', 'questions', 'comp'].includes(AI.kind)) AI.kind = 'words'; aiModal(o); break; }
     case 'login': loginModal(false); break;
@@ -675,8 +678,8 @@ document.addEventListener('click', async e => {
     case 'aiCopy': { const t = $('#aiOut'); try { await navigator.clipboard.writeText(aiPrompt()); toast('تم نسخ الطلب. الصقه في Claude أو ChatGPT'); } catch (er) { t.select(); toast('اضغط Ctrl+C للنسخ'); } break; }
     case 'aiPaste': openPaste(o); break;
     case 'mkRight': { const it = ownerItems(o).find(x => x.id === id), j = +el.dataset.k; if (!it) return; const { S } = slotsOf(it);
-      if (!(S[j] || '').trim()) { toast('اكتب الجواب أولاً'); return; }
-      it.p = j; it.a = S[j]; it.w = S.filter((_, i) => i !== j); touch(o); render(); toast('صار «' + it.a + '» هو الجواب الصحيح'); break; }
+      if (!(S[j] || '').trim() && !slotsOf(it).I[j]) { toast('اكتب الجواب أو ضع صورة أولاً'); return; }
+      const I = slotsOf(it).I; it.p = j; it.a = S[j]; it.w = S.filter((_, i) => i !== j); it.ai = I[j]; it.wi = I.filter((_, i) => i !== j); touch(o); render(); toast('صار «' + it.a + '» هو الجواب الصحيح'); break; }
     case 'mclose': $('#modal').innerHTML = ''; break;
     case 'pasteDo': if (applyPaste(o, $('#pasteInl').value)) { $('#modal').innerHTML = ''; render(); } break;
     case 'editNext': if (!K.fits(S.draft.template, S.draft.items)) { toast('أضف سؤالاً واحداً على الأقل مع جوابه'); return; } saveDraft(); S.way = tpl(S.draft.template).print ? 'print' : 'link'; go('use'); break;
