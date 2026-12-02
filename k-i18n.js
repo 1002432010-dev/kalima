@@ -363,6 +363,10 @@
     ['أختار الأنشطة بنفسي', 'I\'ll choose the activities', 'אבחר פעילויות בעצמי'], ['أنشطة في الوحدة', 'activities in the unit', 'פעילויות ביחידה'],
     ['غيّر نوع المحتوى', 'Change the content type', 'החלפת סוג התוכן'], ['غيّر النوع', 'Change type', 'החלפת סוג'], ['ابدأ من جديد', 'Start over', 'התחלה מחדש'],
     ['اختر نوع المحتوى أولاً', 'Choose the content type first', 'בחרו קודם סוג תוכן'], ['الكلمة والصورة', 'Word and picture', 'מילה ותמונה'], ['استماع', 'Listening', 'האזנה'], ['إملاء', 'Dictation', 'הכתבה'], ['تمرين ثم اختبار', 'Practice, then test', 'תרגול ואז מבחן'], ['مراجعة', 'Review', 'חזרה'],
+    ['يرى الطالب الكلمة، ويختار صورتها من بين صور الكلمات الأخرى. لا تحتاج أن تُدخل خيارات.', 'Students see the word and pick its picture from the other words\' pictures. You don\'t need to enter options.', 'התלמיד רואה את המילה ובוחר את התמונה שלה מבין תמונות המילים האחרות. אין צורך להזין אפשרויות.'],
+    ['يبحث بالكلمة الإنجليزية، حتى لو كتبت المعنى بالعربي. وتستطيع وضع صورة بيدك بزر', 'Searches with the English word, even if the meaning is in Arabic. You can also set a picture yourself with the', 'מחפש לפי המילה באנגלית, גם אם הפירוש בערבית. אפשר גם לשים תמונה ידנית בכפתור'],
+    ['في خانة الجواب.', 'button in the answer box.', 'בתיבת התשובה.'],
+    ['ضع صوراً في الأجوبة تلقائياً', 'Put pictures in the answers automatically', 'הוספת תמונות לתשובות אוטומטית'], ['السؤال: الكلمة', 'Question: the word', 'שאלה: המילה'], ['الأجوبة: الصور', 'Answers: the pictures', 'תשובות: התמונות'],
     // new strings (template switch, language)
     ['قوالب أخرى', 'Other templates', 'תבניות אחרות'], ['تتدرّب بقالب آخر. العلامة لا تُرسل للمعلم.', 'Practising with another template. The score is not sent to the teacher.', 'מתרגלים בתבנית אחרת. הציון לא נשלח למורה.'],
     ['العودة للقالب الأصلي', 'Back to the original template', 'חזרה לתבנית המקורית'], ['لغة الواجهة', 'Interface language', 'שפת הממשק'],

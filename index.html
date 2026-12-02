@@ -183,7 +183,7 @@ function kindSeg(o) {
 function itemsEditor(items, needs, owner) {
   if (needs === 'pic' || needs === 'audio') return wordEditor(items, needs, owner);
   const q = needs === 'questions';
-  return `<div style="display:flex;flex-direction:column;gap:10px">${items.map((it, i) => `<article class="panel" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+  return `<div style="display:flex;flex-direction:column;gap:10px">${`<div class="row"><button class="btn sm" data-a="autoPics" data-o="${owner}">${ic('img', 16)}ضع صوراً في الأجوبة تلقائياً</button><span class="small muted">يبحث بالكلمة الإنجليزية، حتى لو كتبت المعنى بالعربي. وتستطيع وضع صورة بيدك بزر 🖼 في خانة الجواب.</span></div>`}${items.map((it, i) => `<article class="panel" style="padding:14px;display:flex;flex-direction:column;gap:10px">
     <div class="row" style="flex-wrap:nowrap"><span class="muted" style="font-weight:700;width:20px;text-align:center">${i + 1}</span>
       <input class="in" dir="auto" data-a="itxt" data-o="${owner}" data-id="${it.id}" data-f="q" value="${esc(it.q)}" placeholder="${q ? 'السؤال' : 'الكلمة أو السؤال'}" style="font-size:17px;font-weight:500">
       ${imgBtn(it, 'qi', owner)}<button class="ico" data-a="idel" data-o="${owner}" data-id="${it.id}" aria-label="حذف">${ic('trash', 16)}</button></div>
@@ -199,7 +199,8 @@ function itemsEditor(items, needs, owner) {
 function wordEditor(items, kind, owner) {
   const pic = kind === 'pic';
   return `<div style="display:flex;flex-direction:column;gap:8px">
-    ${pic ? `<div class="row"><button class="btn sm" data-a="autoPics" data-o="${owner}">${ic('img', 16)}ابحث عن صور تلقائياً</button><span class="small muted">لكل كلمة بلا صورة، من مكتبة الصور المجانية. راجعها بعد ذلك.</span></div>` : ''}
+    ${pic ? `<div class="panel row" style="padding:10px 14px;background:var(--brand-soft);border-color:var(--brand-line);gap:16px"><b>السؤال: الكلمة</b><span>←</span><b>الأجوبة: الصور</b><span class="small muted grow">يرى الطالب الكلمة، ويختار صورتها من بين صور الكلمات الأخرى. لا تحتاج أن تُدخل خيارات.</span></div>
+    <div class="row"><button class="btn sm" data-a="autoPics" data-o="${owner}">${ic('img', 16)}ابحث عن صور تلقائياً</button><span class="small muted">لكل كلمة بلا صورة، من مكتبة الصور المجانية. راجعها بعد ذلك.</span></div>` : ''}
     ${items.map((it, i) => `<article class="panel row" style="padding:10px 14px;flex-wrap:nowrap"><span class="muted" style="font-weight:700;width:20px;text-align:center">${i + 1}</span>
       <input class="in grow" dir="auto" data-a="itxt" data-o="${owner}" data-id="${it.id}" data-f="q" value="${esc(it.q)}" placeholder="الكلمة" style="font-size:18px;font-weight:600">
       ${pic ? `<button class="ico" data-a="pic" data-o="${owner}" data-id="${it.id}" data-f="ai" aria-label="صورة" style="width:74px;height:56px;${it.ai ? 'padding:3px' : ''}">${it.ai ? `<span class="frame" style="width:100%;height:100%"><img src="${esc(it.ai)}" alt=""></span>` : ic('img', 22)}</button>`
@@ -325,10 +326,10 @@ function setKind(o, k, quiet) {
   touch(o); if (!quiet) render();
 }
 async function autoPics(o) {
-  const items = ownerItems(o).filter(it => (it.q || '').trim() && !it.ai); if (!items.length) { toast('كل الكلمات لها صور'); return; }
+  const items = ownerItems(o).filter(it => ((it.q || '').trim() || (it.a || '').trim()) && !it.ai); if (!items.length) { toast('كل الكلمات لها صور'); return; }
   let got = 0; toast('جارٍ البحث عن ' + items.length + ' صورة…');
   for (const it of items) {
-    const w = it.q.trim(), l = K.scriptOf(w), tries = l === 'ar' ? [w, w.replace(/^ال/, '')] : [w];
+    const w = enWord(it.q, it.a), l = K.scriptOf(w), tries = l === 'ar' ? [w, w.replace(/^ال/, '')] : [w];
     for (const q of tries) { try { const r = await fetch(`https://api.arasaac.org/v1/pictograms/${l}/search/${encodeURIComponent(q)}`); if (r.ok) { const j = await r.json(); if (j[0]) { it.ai = `https://static.arasaac.org/pictograms/${j[0]._id}/${j[0]._id}_300.png`; got++; break; } } } catch (e) {} }
   }
   touch(o); render(); toast(got ? `أضيفت ${got} صورة. راجعها، واضغط أي صورة لتغييرها.` : 'لم أجد صوراً. جرّب كلمات بالإنجليزية.');
@@ -337,6 +338,7 @@ function applyPaste(o, txt) {
   const r = K.parseAny(txt); if (!r.items.length) { toast('لم أجد شيئاً لإضافته'); return false; }
   const items = ownerItems(o), keep = items.filter(x => (x.q || '').trim() || x.qi); items.length = 0; items.push(...keep, ...r.items);
   if (r.kind === 'questions') (o === 'unit' ? S.unit : S.draft).content = 'questions';
+  else if (kindOf(o) === 'questions' && !ownerItems(o).some(it => (it.w || []).some(Boolean))) (o === 'unit' ? S.unit : S.draft).content = 'pairs';
   const kk = kindOf(o); if (kk === 'audio') r.items.forEach(it => it.a = it.q); if (kk === 'pic') r.items.forEach(it => { it.a = ''; });
   touch(o); toast(r.kind === 'questions' && r.marked < r.items.length ? 'أضيف ' + r.items.length + ' سؤال. اختر الجواب الصحيح لكل سؤال بالضغط على الدائرة بجانبه.' : 'أضيف ' + r.items.length); return true;
 }
@@ -590,7 +592,8 @@ function openPlay(payloadPromise) { payloadPromise.then(p => window.open(baseUrl
 
 // ================= picture picker =================
 const PIC = { o: null, id: null, f: null, tab: 'lib', q: '', ql: 'en', res: null, busy: false, err: '' };
-function openPic(o, id, f) { const it = ownerItems(o).find(x => x.id === id); Object.assign(PIC, { o, id, f, tab: 'lib', q: (f === 'ai' ? it.a : /^wi\d$/.test(f) ? (it.w || [])[+f[2]] : it.q) || it.q || '', res: null, err: '' }); PIC.ql = K.scriptOf(PIC.q); renderPic(); if (PIC.q) libSearch(); }
+const enWord = (...xs) => { const v = xs.map(x => (x || '').trim()).filter(Boolean); return v.find(x => K.scriptOf(x) === 'en') || v[0] || ''; };
+function openPic(o, id, f) { const it = ownerItems(o).find(x => x.id === id); Object.assign(PIC, { o, id, f, tab: 'lib', q: /^wi\d$/.test(f) ? enWord((it.w || [])[+f[2]]) : enWord(it.q, it.a), res: null, err: '' }); PIC.ql = K.scriptOf(PIC.q); renderPic(); if (PIC.q) libSearch(); }
 async function libSearch() {
   PIC.busy = true; PIC.err = ''; renderPic(); let ids = [];
   const v = PIC.ql === 'ar' ? [...new Set([PIC.q, PIC.q.replace(/^ال/, ''), PIC.q.replace(/^ال/, '').replace(/ة$/, 'ه')])] : [PIC.q];
