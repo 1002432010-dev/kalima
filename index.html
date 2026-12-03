@@ -32,7 +32,9 @@ const SVG = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>', more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   board: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>', print: '<path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>',
-  play: '<polygon points="7 4 19 12 7 20 7 4"/>'
+  play: '<polygon points="7 4 19 12 7 20 7 4"/>',
+  home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>', books: '<path d="M4 4h5v16H4zM10 4h5v16h-5z"/><path d="m16 5 4 1-3 14-4-1"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', cards: '<rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>'
 };
 const ic = (n, s = 18, w = 1.8) => `<svg ${n === 'next' ? 'class="nx" ' : ''}width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[n]}</svg>`;
 const chip = k => `<span class="chip" style="background:${KINDS[k].soft};color:${KINDS[k].ink}">${KINDS[k].name}</span>`;
@@ -61,7 +63,8 @@ function barHTML() {
   const nav = [['my', 'أنشطتي'], ['library', 'المكتبة'], ['results', 'النتائج']];
   return `<button class="logo" data-a="go" data-v="my"><i>K</i>Kalima</button>
     <nav class="nav" aria-label="القائمة الرئيسية">${nav.map(([k, l]) => `<button class="${S.view === k ? 'on' : ''}" data-a="go" data-v="${k}">${l}</button>`).join('')}<button data-a="newCards">بطاقات</button></nav>
-    ${acctBtn()}<button class="btn pri" data-a="go" data-v="create">${ic('plus', 18, 2)}إنشاء</button>${KI.picker()}`;
+    ${acctBtn()}<button class="btn pri hide-phone" data-a="go" data-v="create">${ic('plus', 18, 2)}إنشاء</button>${KI.picker()}
+    <nav class="bnav" aria-label="القائمة">${[['my', 'home', 'أنشطتي'], ['library', 'books', 'المكتبة'], ['create', 'plus', 'إنشاء'], ['results', 'chart', 'النتائج']].map(([k, i, l]) => `<button class="${S.view === k ? 'on' : ''} ${k === 'create' ? 'mid' : ''}" data-a="go" data-v="${k}">${ic(i, k === 'create' ? 24 : 20, 2)}<span>${l}</span></button>`).join('')}<button data-a="newCards">${ic('cards', 20, 2)}<span>بطاقات</span></button></nav>`;
 }
 // teacher account: signed in = work saved on every device and results from every student
 const signedIn = () => !!(window.KC && KC.user);
@@ -85,8 +88,35 @@ function acctModal() {
 }
 
 // ================= 1. my activities =================
+// ================= welcome: what a new teacher sees before making anything =================
+const DEMOS = [['wall', 'هدم المبنى', 'تسمع الكلمة وتهدم طوبتها'], ['pop', 'فقاعات الكلمات', 'تقذف الكرة نحو الكلمة الصحيحة'], ['snake', 'الأفعى', 'تأكل الجواب الصحيح وتكبر'], ['match', 'مطابقة', 'تصل كل كلمة بصورتها']];
+function viewWelcome() {
+  const step = (n, t, d) => `<li style="display:flex;gap:12px;align-items:flex-start"><b style="flex:none;width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:16px">${n}</b><span><b style="font-weight:600">${t}</b><br><span class="small muted">${d}</span></span></li>`;
+  const go3 = (a, t, d, pri) => `<button class="card" data-a="${a}" style="padding:20px;gap:8px;${pri ? 'border:2px solid var(--brand)' : ''}"><b style="font-size:19px;font-weight:700">${t}</b><span class="small muted">${d}</span></button>`;
+  return `<div class="page" style="gap:28px">
+    ${window.KC && KC.ok && !signedIn() ? `<section class="panel row" style="background:var(--brand-soft);border-color:var(--brand-line)"><span class="grow">سجّل دخولك لتُحفظ أنشطتك على كل أجهزتك، وتصلك علامات طلابك من كل الأجهزة.</span><button class="btn pri sm" data-a="login">دخول المعلم</button></section>` : ''}
+    <section class="welcome"><div style="display:flex;flex-direction:column;gap:14px;max-width:560px">
+      <h1 style="font-size:clamp(28px,4vw,40px)">ألعاب وتمارين واختبارات وبطاقات، من كلماتك، في دقيقتين</h1>
+      <p class="muted" style="margin:0;font-size:17px">تكتب الكلمات أو الأسئلة مرة واحدة، أو تلصقها، أو تطلبها من الذكاء الاصطناعي. كلمة تحوّلها إلى أي نشاط، والطلاب يدخلون برابط واسمهم فقط.</p>
+      <div class="row"><button class="btn pri lg" data-a="go" data-v="create">${ic('plus', 18, 2)}أنشئ أول نشاط</button><button class="btn lg" data-a="go" data-v="library">خذ نشاطاً جاهزاً</button></div></div>
+      <ol style="margin:0;padding:22px;list-style:none;display:flex;flex-direction:column;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;min-width:260px">
+        ${step(1, 'أدخل المحتوى', 'كلمات، صور، أصوات، أو أسئلة')}${step(2, 'اختر القالب', 'لعبة، تمرين، اختبار، أو بطاقات')}${step(3, 'شارك أو اطبع', 'رابط للطلاب، اللوح الذكي، أو Word')}</ol></section>
+    <section style="display:flex;flex-direction:column;gap:12px"><div class="row"><h2 class="grow">جرّب كطالب</h2><span class="small muted">اضغط أي لعبة لتلعبها الآن بكلمات تجريبية</span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${DEMOS.map(([id, n, d]) => `<button class="card" data-a="demo" data-v="${id}">${tplArt(id)}<span class="body"><b style="font-weight:600">${n}</b><span class="small muted">${d}</span></span></button>`).join('')}</div></section>
+    <section style="display:flex;flex-direction:column;gap:12px"><h2>ماذا تريد أن تنشئ؟</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${go3('newActivity', 'نشاط واحد', 'لعبة أو تمرين أو اختبار، برابط للطلاب.', 1)}${go3('newUnit', 'وحدة تعليمية', 'عدة أنشطة بترتيب على نفس المحتوى.')}${go3('newCards', 'بطاقات للطباعة', 'بطاقات وأوراق عمل، ملف Word.')}</div></section>
+  </div>`;
+}
+// a quick game with sample words and pictures, nothing is saved
+function playDemo(tid) {
+  const src = ((window.K_SEEDS || {}).acts || []).find(a => a.id === 'seed-a2') || { items: [] };
+  const items = src.items.filter(i => i.qi).slice(0, 8).map(i => tid === 'match' ? { id: i.id, q: i.q, qi: '', a: '', ai: i.qi } : { id: i.id, q: i.a, qi: i.qi, a: i.q, ai: '' });
+  const settings = K.settingsFor(tid, tid === 'wall' ? { bricks: 'meaning', listen: false } : {});
+  openPlay(K.pack({ v: 2, code: 'TRY', kind: 'activity', title: 'تجربة', acts: [{ id: 'demo', template: tid, settings }], items, preview: true }));
+}
 function viewMy() {
   const acts = DB.activities().filter(a => !a.unitOnly), units = DB.units(), q = K.norm(S.q);
+  if (!acts.length && !units.length) return viewWelcome();
   let rows = [...units.map(u => ({ t: 'unit', o: u })), ...acts.map(a => ({ t: 'act', o: a }))].sort((a, b) => b.o.updated - a.o.updated);
   if (S.filter !== 'all') rows = rows.filter(r => r.t === S.filter);
   if (q) rows = rows.filter(r => K.norm(r.o.title).includes(q));
@@ -585,7 +615,11 @@ async function publishDo(kind) {
 // ================= 8. results =================
 function viewResults() {
   const links = DB.links();
-  if (!links.length) return `<div class="page"><h1>النتائج</h1><div class="panel empty"><h2>لا توجد نتائج بعد</h2><span>بعد أن تنشئ رابطاً ويحل الطلاب، تظهر علاماتهم هنا.</span></div></div>`;
+  if (!links.length) return `<div class="page narrow"><h1>النتائج</h1><section class="panel" style="display:flex;flex-direction:column;gap:16px;padding:24px">
+    <h2>لا توجد نتائج بعد. هكذا تصلك علامات طلابك:</h2>
+    <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">${[['أنشئ نشاطاً أو وحدة', 'أو خذ واحداً جاهزاً من المكتبة.'], ['اضغط «أنشئ رابطاً للطلاب»', 'وشارك الرابط أو رمز QR في مجموعة الصف.'], ['الطالب يفتح الرابط ويكتب اسمه', 'بلا حساب ولا كلمة سر.'], ['تظهر العلامات هنا', 'لكل طالب: العلامة، والوقت، وأكثر ما أخطأ فيه الصف.']].map(([t, d], i) => `<li style="display:flex;gap:12px"><b style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center">${i + 1}</b><span><b style="font-weight:600">${t}</b><br><span class="small muted">${d}</span></span></li>`).join('')}</ol>
+    ${signedIn() ? '' : '<span class="small muted">سجّل دخولك لتصلك العلامات من كل الأجهزة، وتبقى معك على كل أجهزتك.</span>'}
+    <div class="row"><button class="btn pri" data-a="go" data-v="create">${ic('plus', 18, 2)}أنشئ نشاطاً</button><button class="btn" data-a="go" data-v="library">افتح المكتبة</button></div></section></div>`;
   const L = links.find(l => l.code === S.resCode) || links[0]; S.resCode = L.code;
   if (window.KC && KC.ok && S.resSynced !== L.code) { S.resSynced = L.code; KC.results(L.code).then(r => { if (r && S.view === 'results') render(); }); }
   const res = DB.results(L.code), acts = L.acts;
@@ -780,6 +814,7 @@ document.addEventListener('click', async e => {
       u.items = [...K.usable(u.items), ...K.cloneItems(K.usable(src.items))]; u.acts.push({ id: uid(), template: src.template, settings: { ...src.settings } }); if (K.tpl(src.template).needs === 'questions') u.content = 'questions'; DB.saveUnit(u); $('#modal').innerHTML = ''; S.unit = u; S.ustep = 3; go('unit'); toast('أضيف إلى الوحدة'); break; }
     case 'libTab': S.libTab = v; render(); break;
     case 'publish': publishModal(v); break;
+    case 'demo': playDemo(v); break;
     case 'pubDo': publishDo(v); break;
     case 'libRemove': if (confirm('احذف هذا من المكتبة؟ نسختك في «أنشطتي» تبقى.')) { const r = await KC.unpublish(id); toast(r || 'حُذف من المكتبة'); S.libLoaded = false; render(); } break;
     case 'libUse': case 'libCopy': { const e2 = libEntries().acts.find(x => x.id === id); const c = K.cloneActivity({ ...e2, title: e2.title }); c.by = DB.teacher(); delete c.type; DB.saveActivity(c); S.draft = c; S.tplFor = 'activity';
