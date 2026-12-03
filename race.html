@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-keepdir>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -84,13 +84,13 @@ button:focus-visible{outline:4px solid #FDE047;outline-offset:3px}
 <canvas id="gl"></canvas>
 <button class="back" data-act="menu" aria-label="Menu">◀</button>
 <div id="hud" hidden>
-  <div class="wood" id="lvl">Unit 1</div><div class="wood" id="time">00:00</div><div class="wood" id="pts">0</div>
+  <div class="wood" dir="auto" id="lvl">Unit 1</div><div class="wood" id="time">00:00</div><div class="wood" id="pts">0</div>
   <div id="pos">4th</div><div id="gate">GATE 1/10</div>
   <button class="arrow" id="left" aria-label="Left">◀</button><button class="arrow" id="right" aria-label="Right">▶</button>
 </div>
-<div id="q" hidden></div>
+<div dir="auto" id="q" hidden></div>
 <div id="count" hidden></div>
-<div id="flash"></div><div id="pop"></div>
+<div id="flash"></div><div dir="auto" id="pop"></div>
 <div id="menu" hidden></div>
 <script src="three.min.js"></script>
 <script>var IMG = {};</script>
@@ -476,7 +476,7 @@ const KPLAY = (() => { for (const st of [sessionStorage, localStorage]) { try { 
 const KSET = (KPLAY && KPLAY.set) || { title: 'Kalima', termLang: 'en', meanLang: 'ar', words: [] };
 const KW = (() => { const seen = new Set(); return (KSET.words || []).filter(w => w.term && w.term.trim() && w.meaning && w.meaning.trim())
   .filter(w => { const k = w.term.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); })();
-const KUI = (() => { try { return JSON.parse(localStorage.getItem('kl:ui')) || 'ar'; } catch (e) { return 'ar'; } })();
+const KUI = (() => { try { return localStorage.getItem('kl2:ui') || JSON.parse(localStorage.getItem('kl:ui')) || 'ar'; } catch (e) { return 'ar'; } })();
 const KT = {
   ar: { img: 'صورة ← كلمة', mean: 'معنى ← كلمة', listen: 'اسمع ← كلمة', back: '← رجوع إلى Kalima', few: 'أضف كلمتين على الأقل مع المعنى.',
     bus: 'اضغط على الحافلة التي عليها الكلمة الصحيحة. الحافلة تتحرك باتجاه السهم فقط.', kicks: 'انظر إلى الشاشة الكبيرة، ثم صوّب الكرة نحو الكلمة الصحيحة.', race: 'وجّه المركبة بالأسهم ◀ ▶ نحو البوابة التي عليها الكلمة الصحيحة.' },
@@ -605,7 +605,7 @@ textTex = function (text, border) {
 };
 showMenu = function () {
   S.running = false; engineStop(); closeModal(); $('#hud').hidden = true;
-  $('#menu').innerHTML = `<div class="logo"><span class="l1">WORD</span><span class="l2">RACE</span></div><div class="ktitle">${kTitle()}</div><div class="coins">🪙 ${S.coins}</div>
+  $('#menu').innerHTML = `<div class="logo"><span class="l1">WORD</span><span class="l2">RACE</span></div><div class="ktitle" dir="auto">${kTitle()}</div><div class="coins">🪙 ${S.coins}</div>
     <p class="ar how">${KTX.race}</p>${kFew}<div class="grid">${kModes('tile')}</div>
     <div class="row"><button class="btn blue" data-act="garage">🏍 Garage · ${V().name}</button><button class="btn blue" data-act="garage">🗺 Track · ${T().name}</button></div>
     ${KW.length >= 2 ? '<button class="btn big" data-act="race">RACE ▶</button>' : ''}${kBack}`;
@@ -614,6 +614,8 @@ showMenu = function () {
 const _kFin = finish; finish = function () { _kFin(); kReport(S.correct, GATES); };
 showMenu();
 </script>
+<script src="k-i18n.js"></script>
+<script>if ((window.KI && KI.lang) === 'en' || (function(){try{return localStorage.getItem('kl2:ui')}catch(e){}})() === 'en') { const st = document.createElement('style'); st.textContent = '.ar{direction:ltr!important;font-family:inherit!important} span.ar{display:none!important}'; document.head.appendChild(st); }</script>
 <script src="k-fs.js"></script>
 </body>
 </html>

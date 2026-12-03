@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-keepdir>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -56,7 +56,7 @@ button:focus-visible{outline:4px solid #FDE047;outline-offset:3px}
 </style>
 </head>
 <body>
-<svg id="scene" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid meet" aria-label="Football pitch"></svg>
+<svg id="scene" data-nt viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid meet" aria-label="Football pitch"></svg>
 <div class="corner"><button class="cbtn" data-act="menu" aria-label="Menu">◀</button></div>
 <div id="menu" hidden></div>
 <script>var IMG = {};</script>
@@ -461,7 +461,7 @@ const KPLAY = (() => { for (const st of [sessionStorage, localStorage]) { try { 
 const KSET = (KPLAY && KPLAY.set) || { title: 'Kalima', termLang: 'en', meanLang: 'ar', words: [] };
 const KW = (() => { const seen = new Set(); return (KSET.words || []).filter(w => w.term && w.term.trim() && w.meaning && w.meaning.trim())
   .filter(w => { const k = w.term.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); })();
-const KUI = (() => { try { return JSON.parse(localStorage.getItem('kl:ui')) || 'ar'; } catch (e) { return 'ar'; } })();
+const KUI = (() => { try { return localStorage.getItem('kl2:ui') || JSON.parse(localStorage.getItem('kl:ui')) || 'ar'; } catch (e) { return 'ar'; } })();
 const KT = {
   ar: { img: 'صورة ← كلمة', mean: 'معنى ← كلمة', listen: 'اسمع ← كلمة', back: '← رجوع إلى Kalima', few: 'أضف كلمتين على الأقل مع المعنى.',
     bus: 'اضغط على الحافلة التي عليها الكلمة الصحيحة. الحافلة تتحرك باتجاه السهم فقط.', kicks: 'انظر إلى الشاشة الكبيرة، ثم صوّب الكرة نحو الكلمة الصحيحة.', race: 'وجّه المركبة بالأسهم ◀ ▶ نحو البوابة التي عليها الكلمة الصحيحة.' },
@@ -599,13 +599,15 @@ drawZones = function (highlight, cand) {
 };
 showMenu = function () {
   S.phase = 'idle'; closeModal();
-  $('#menu').innerHTML = `<div class="logo"><span class="l1">word</span><span class="l2">kicks</span></div><div class="ktitle">${kTitle()}</div>
+  $('#menu').innerHTML = `<div class="logo"><span class="l1">word</span><span class="l2">kicks</span></div><div class="ktitle" dir="auto">${kTitle()}</div>
     <div class="howto ar">${KTX.kicks}</div>${kFew}<div class="teams">${kModes('team mode')}</div>${KW.length >= 2 ? '<button class="ledbtn" data-act="play">PLAY</button>' : ''}${kBack}`;
   $('#menu').hidden = false;
 };
 const _kEnd = endMatch; endMatch = function () { _kEnd(); kReport(S.goals, BALLS); };
 showMenu();
 </script>
+<script src="k-i18n.js"></script>
+<script>if ((window.KI && KI.lang) === 'en' || (function(){try{return localStorage.getItem('kl2:ui')}catch(e){}})() === 'en') { const st = document.createElement('style'); st.textContent = '.ar{direction:ltr!important;font-family:inherit!important} span.ar{display:none!important}'; document.head.appendChild(st); }</script>
 <script src="k-fs.js"></script>
 </body>
 </html>
