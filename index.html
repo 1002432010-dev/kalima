@@ -436,13 +436,13 @@ function uStep1() {
 // ---------- content kinds decide which templates make sense, and which ready recipes to offer ----------
 const KIND_TPLS = {
   pairs: ['flash', 'match', 'mcq', 'quiz', 'tf', 'type', 'spell', 'order', 'snake', 'pop', 'cross', 'wall', 'kicks', 'bus', 'race'],
-  pic: ['flash', 'match', 'mcq', 'quiz', 'wall', 'snake', 'tf'],
+  pic: ['flash', 'match', 'mcq', 'quiz', 'wall', 'snake', 'tf', 'spell', 'type', 'cross', 'pop'],
   audio: ['mcq', 'quiz', 'wall', 'pop', 'snake', 'spell', 'type'],
   questions: ['mcq', 'quiz', 'snake', 'wall', 'flash', 'match', 'tf', 'type', 'kicks', 'bus', 'race']
 };
 const KIND_RECIPES = {
   pairs: [['مفردات', ['flash', 'match', 'kicks', 'quiz']], ['مراجعة', ['mcq', 'snake', 'wall', 'quiz']], ['ألعاب', ['kicks', 'pop', 'cross', 'race']]],
-  pic: [['الكلمة والصورة', ['flash', 'match', 'mcq', 'wall', 'quiz']], ['ألعاب', ['snake', 'wall', 'mcq', 'quiz']]],
+  pic: [['الكلمة والصورة', ['flash', 'match', 'mcq', 'wall', 'quiz']], ['كتابة الكلمة', ['flash', 'spell', 'cross', 'type']], ['ألعاب', ['snake', 'pop', 'wall', 'quiz']]],
   audio: [['استماع', ['mcq', 'wall', 'pop', 'quiz']], ['إملاء', ['mcq', 'spell', 'type', 'quiz']]],
   questions: [['تمرين ثم اختبار', ['mcq', 'snake', 'wall', 'quiz']], ['ألعاب', ['snake', 'kicks', 'race', 'quiz']]]
 };

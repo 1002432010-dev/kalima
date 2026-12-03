@@ -170,11 +170,21 @@ function render() {
 const thumbBig = a => { const k = tpl(a.template).kind; return `<span style="width:60px;height:60px;border-radius:14px;background:${KINDS[k].soft};color:${KINDS[k].ink};display:grid;place-items:center;flex:none">${ic('<polygon points="8 5 19 12 8 19 8 5"/>', 26)}</span>`; };
 
 // ================= running an activity =================
+const PRODUCE = new Set(['spell', 'type', 'cross', 'pop', 'bus', 'kicks', 'race']);
+function produceSide(it) {
+  const img = it.qi || it.ai || '', sq = K.scriptOf(it.q || ''), sa = K.scriptOf(it.a || '');
+  if (!(it.a || '').trim() && it.ai) return Object.assign({}, it, { q: '', qi: it.ai, a: it.q, ai: '' });          // word + picture: picture is the clue
+  if ((it.q || '').trim() && (it.a || '').trim() && sq === 'en' && sa !== 'en') return Object.assign({}, it, { q: it.a, qi: img, a: it.q, ai: '', s: it.s || '' }); // English word + Arabic meaning
+  return Object.assign({}, it, { qi: img });
+}
 function start(act) {
   snakeStop();
   const st = act.settings || K.settingsFor(act.template);
   if (!P.data.preview && st.attempts > 0 && attemptsUsed(act) >= st.attempts) { bar(); $('#main').innerHTML = `<div class="stage"><div class="panel empty"><h2>انتهت محاولاتك لهذا النشاط</h2><span>عدد المحاولات المسموح: ${st.attempts}</span>${P.data.kind === 'unit' ? '<button class="btn pri" data-a="toUnit">رجوع للوحدة</button>' : ''}</div></div>`; return; }
-  const t = tpl(act.template), items = t.id === 'order' ? K.usable(P.data.items) : K.oriented(P.data.items, st.swap);
+  const t0 = tpl(act.template), base = t0.id === 'order' ? K.usable(P.data.items) : K.oriented(P.data.items, st.swap);
+  // templates where the student builds the word (letters, typing, crossword, bubbles) always build the word being learned:
+  // the English word, not its Arabic meaning; and with word-and-picture content, the word from its picture
+  const t = t0, items = PRODUCE.has(t0.id) ? base.map(produceSide) : base;
   if (t.game) return launchGame(act, items, st);
   const pool = st.shuffle ? K.shuffle(items) : items.slice();
   const R = { act, st, t, items, i: 0, correct: 0, tries: 0, wrong: [], t0: Date.now(), locked: false };
