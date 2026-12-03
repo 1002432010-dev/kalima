@@ -65,6 +65,25 @@
     K.ls.set('res:' + code, list); return list;
   };
 
+  // ---------- shared library ----------
+  C.lib = [];
+  C.libLoad = async () => {
+    if (!C.ok) return;
+    const { data, error } = await C.sb.from('library').select('id,owner,type,title,data,created_at').order('created_at', { ascending: false }).limit(500);
+    if (error || !data) return;
+    C.lib = data.map(r => Object.assign({}, r.data, { id: r.id, owner: r.owner, type: r.type }));
+  };
+  // returns an error message, or nothing when it worked
+  C.publish = async entry => {
+    if (!C.user) return 'سجّل دخولك أولاً';
+    const row = { id: entry.id, type: entry.type, title: String(entry.title || '').slice(0, 200), data: entry };
+    // an update is a fresh copy: remove the old one, then add the new (only the owner can do either)
+    await C.sb.from('library').delete().eq('id', entry.id);
+    const { error } = await C.sb.from('library').insert(row);
+    if (error) return /size|large|check/i.test(error.message) ? 'النشاط كبير جداً للنشر (صور كثيرة مرفوعة). جرّب صوراً من مكتبة الصور.' : 'تعذر النشر. حاول مرة أخرى';
+  };
+  C.unpublish = async id => { if (!C.user) return 'سجّل دخولك أولاً'; const { error } = await C.sb.from('library').delete().eq('id', id); if (error) return 'تعذر الحذف'; C.lib = C.lib.filter(e => e.id !== id); };
+
   // ---------- session ----------
   if (C.ok) {
     C.sb.auth.getSession().then(({ data }) => { C.user = data.session ? data.session.user : null; emit(); if (C.user) C.pull().then(emit); });

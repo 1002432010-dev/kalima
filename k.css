@@ -127,3 +127,10 @@ button.card.on{border:2px solid var(--brand);box-shadow:0 6px 18px rgba(76,61,21
 [dir=ltr] .langpick{order:-1}
 .langpick select{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:5px 6px;font:inherit;color:var(--ink)}
 [dir=ltr] svg.nx{transform:scaleX(-1)}
+
+/* library thumbnails: the activity's own pictures or words */
+.lthumb{height:132px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.lthumb .frame{border-radius:8px;min-height:0;padding:4px}
+.lthumb:has(.frame:only-child){grid-template-columns:1fr}
+.lthumb.words{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px}
+.lthumb.words span{background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -405,7 +405,7 @@ function viewUse() {
   if (S.way === 'print') body = `<section class="panel" style="display:flex;flex-direction:column;gap:12px"><span class="muted">تُفتح أداة الطباعة ومعها كلماتك وصورك. تختار شكل البطاقات أو ورقة العمل، ثم تنزّل Word أو PDF.</span>
       <button class="btn pri lg" data-a="toPrint" style="align-self:flex-start">${ic('print', 18)}افتح أداة الطباعة</button></section>`;
   return `<div class="page narrow"><div class="row"><div class="grow" style="min-width:240px"><h1>${esc(a.title || 'بدون عنوان')}</h1><span class="muted">${t.name} · ${K.usable(a.items).length} ${t.needs === 'questions' ? 'سؤال' : 'عنصر'}</span></div>
-      <button class="btn" data-a="toUnitPick">أضف إلى وحدة</button></div>
+      <button class="btn" data-a="toUnitPick">أضف إلى وحدة</button><button class="btn" data-a="publish" data-v="act">${ic('up', 16)}${a.libId ? 'حدّث في المكتبة' : 'انشر في المكتبة'}</button></div>
     <section class="panel" style="display:flex;flex-direction:column;gap:10px;padding:14px"><div class="row"><b class="grow">اختر قالباً آخر للمحتوى نفسه</b><button class="btn sm ghost" data-a="changeTpl" style="color:var(--brand)">كل القوالب</button></div>
       <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px">${TEMPLATES.filter(x => K.fits(x.id, a.items) > 0).map(x => `<button class="card ${x.id === a.template ? 'on' : ''}" data-a="switchTpl" data-v="${x.id}" style="flex:0 0 120px;padding:0"><span class="art shot" style="height:70px;background-image:url(${x.id}.jpg)"></span><span class="small" style="padding:6px 8px;font-weight:600">${x.name}</span></button>`).join('')}</div></section>
     <div role="tablist" style="display:grid;grid-template-columns:repeat(${ways.length},minmax(0,1fr));gap:12px">${ways.map(([k, n, d, i]) => `<button class="card ${S.way === k ? 'on' : ''}" data-a="way" data-v="${k}" style="padding:16px;gap:6px;color:var(--ink)"><span style="color:${S.way === k ? 'var(--brand)' : 'var(--muted)'}">${ic(i, 24)}</span><b style="font-size:17px;font-weight:600">${n}</b><span class="small muted">${d}</span></button>`).join('')}</div>
@@ -508,7 +508,8 @@ function uStep4() {
       <span class="small muted">الاختبار دائماً بمحاولة واحدة، ولا يرى فيه الطلاب لوح المتصدرين.</span>
       ${S.lastLink ? linkBox(S.lastLink) : `<button class="btn pri lg" data-a="mkUnitLink" style="align-self:flex-start">${ic('link', 18)}أنشئ رابط الوحدة</button>`}</div>
       <div class="side" style="flex-basis:220px;align-items:center;padding:18px;border-radius:12px;background:var(--ground)">${S.lastLink ? '<div id="qr" class="frame" style="width:170px;height:170px;padding:10px"></div><span class="small muted">رمز QR للوحدة</span>' : '<span class="small muted" style="text-align:center;padding:40px 0">بعد إنشاء الرابط يظهر هنا رمز QR</span>'}</div></section>
-    <section class="panel row"><span class="grow muted">بطاقات وأوراق عمل للطباعة من نفس المحتوى.</span><button class="btn" data-a="unitPrint">${ic('print', 16)}اطبع</button></section>`;
+    <section class="panel row"><span class="grow muted">بطاقات وأوراق عمل للطباعة من نفس المحتوى.</span><button class="btn" data-a="unitPrint">${ic('print', 16)}اطبع</button></section>
+    <section class="panel row"><span class="grow muted">شارك الوحدة مع كل المعلمين في المكتبة، باسمك.</span><button class="btn" data-a="publish" data-v="unit">${ic('up', 16)}${u.libId ? 'حدّث في المكتبة' : 'انشر في المكتبة'}</button></section>`;
 }
 function footUnit() {
   const st = S.ustep, nextLbl = { 1: 'التالي: المحتوى', 2: 'التالي: الأنشطة', 3: 'التالي: المشاركة' }[st];
@@ -518,26 +519,67 @@ function footUnit() {
 }
 
 // ================= 7. library =================
+// Teachers' published activities and units come from the cloud (with the author's name); then this device's own; then Kalima's samples.
 function libEntries() {
-  const mine = DB.library(), seeds = window.K_SEEDS || { acts: [], units: [] };
-  return { acts: [...mine.filter(e => e.type === 'act'), ...seeds.acts], units: [...mine.filter(e => e.type === 'unit'), ...seeds.units] };
+  const cloud = (window.KC && KC.lib) || [], mine = DB.library(), seeds = window.K_SEEDS || { acts: [], units: [] };
+  const seen = new Set(), all = [...cloud, ...mine].filter(e => !seen.has(e.id) && seen.add(e.id));
+  return { acts: [...all.filter(e => e.type === 'act'), ...seeds.acts], units: [...all.filter(e => e.type === 'unit'), ...seeds.units] };
+}
+const authorName = () => DB.teacher() || (signedIn() ? KC.user.email.split('@')[0] : '');
+// a picture of the activity itself: up to four of its pictures, or its first words, on the colour of its kind
+function libThumb(e, kind) {
+  const items = (e.items || []).filter(i => i.q || i.qi || i.ai), pics = [...new Set(items.flatMap(i => [i.qi, i.ai]).filter(Boolean))].slice(0, 4);
+  const k = KINDS[kind] || KINDS.practice;
+  if (pics.length) return `<span class="lthumb" style="background:${k.soft}">${pics.map(p => `<span class="frame"><img src="${esc(p)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>`).join('')}</span>`;
+  const words = items.slice(0, 4).map(i => i.q || i.a).filter(Boolean);
+  return `<span class="lthumb words" style="background:${k.soft};color:${k.ink}">${words.map(w => `<span dir="auto">${esc(String(w).slice(0, 28))}</span>`).join('')}</span>`;
 }
 function viewLibrary() {
-  const L = libEntries(), q = K.norm(S.libQ);
-  const match = e => !q || K.norm([e.title, e.subject, e.by, ...(e.items || []).map(i => i.q + ' ' + i.a)].join(' ')).includes(q);
+  if (window.KC && KC.ok && !S.libLoaded) { S.libLoaded = true; KC.libLoad().then(() => { if (S.view === 'library') render(); }); }
+  const L = libEntries(), q = K.norm(S.libQ), f = S.libF || (S.libF = { subject: '', grade: '', kind: '' });
+  const match = e => (!q || K.norm([e.title, e.subject, e.by, ...(e.items || []).map(i => i.q + ' ' + i.a)].join(' ')).includes(q))
+    && (!f.subject || e.subject === f.subject) && (!f.grade || String(e.grade) === f.grade)
+    && (!f.kind || (e.type === 'unit' ? e.acts.some(x => tpl(x.template).kind === f.kind) : tpl(e.template).kind === f.kind));
   const acts = L.acts.filter(match), units = L.units.filter(match);
-  const card = e => { const t = tpl(e.template); return `<article class="card">${tplArt(t.id)}<div class="body">
-      <span class="row" style="gap:6px">${chip(t.kind)}<span class="small muted">${esc(e.subject || '')}${e.grade ? ' · الصف ' + esc(e.grade) : ''}</span></span><b style="font-weight:600;font-size:16px">${esc(e.title)}</b>
-      <span class="small muted grow">${t.name} · ${esc(e.by || '')}</span><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm pri" data-a="libUse" data-id="${e.id}">استعمل</button><button class="btn sm" data-a="libCopy" data-id="${e.id}">عدّل نسخة</button><button class="btn sm" data-a="libPrint" data-id="${e.id}">اطبع</button></div></div></article>`; };
-  const ucard = e => `<article class="card" style="padding:18px;gap:12px"><span class="row" style="gap:6px"><span class="chip" style="background:var(--brand-soft);color:var(--brand)">وحدة · ${e.acts.length} أنشطة</span><span class="small muted">${esc(e.subject || '')}${e.grade ? ' · الصف ' + esc(e.grade) : ''}</span></span>
-      <b style="font-size:18px;font-weight:600">${esc(e.title)}</b><ol style="margin:0;padding:0;list-style:none;display:flex;gap:6px;flex-wrap:wrap">${e.acts.map((x, i) => { const t = tpl(x.template); return `<li class="chip" style="background:${KINDS[t.kind].soft};color:${KINDS[t.kind].ink};font-weight:500;font-size:13px;padding:4px 10px">${i + 1}. ${t.name}</li>`; }).join('')}</ol>
-      <span class="small muted">${esc(e.by || '')}</span><div class="row" style="gap:6px"><button class="btn sm pri" data-a="libUseUnit" data-id="${e.id}">استعمل الوحدة</button><button class="btn sm" data-a="libCopyUnit" data-id="${e.id}">عدّل نسخة</button></div></article>`;
+  const subjects = [...new Set([...L.acts, ...L.units].map(e => e.subject).filter(Boolean))], grades = [...new Set([...L.acts, ...L.units].map(e => String(e.grade || '')).filter(Boolean))].sort((a, b) => a - b);
+  const own = e => signedIn() && e.owner === KC.user.id;
+  const card = e => { const t = tpl(e.template); return `<article class="card">${libThumb(e, t.kind)}<div class="body">
+      <span class="row" style="gap:6px">${chip(t.kind)}<span class="small muted">${esc(e.subject || '')}${e.grade ? ' · الصف ' + esc(e.grade) : ''}</span></span><b style="font-weight:600;font-size:16px" dir="auto">${esc(e.title)}</b>
+      <span class="small muted grow">${t.name} · <span dir="auto">${esc(e.by || '')}</span></span><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm pri" data-a="libUse" data-id="${e.id}">استعمل</button><button class="btn sm" data-a="libCopy" data-id="${e.id}">عدّل نسخة</button><button class="btn sm" data-a="libPrint" data-id="${e.id}">اطبع</button>${own(e) ? `<button class="btn sm ghost danger" data-a="libRemove" data-id="${e.id}">احذف من المكتبة</button>` : ''}</div></div></article>`; };
+  const ucard = e => `<article class="card">${libThumb(e, 'practice')}<div class="body" style="gap:10px"><span class="row" style="gap:6px"><span class="chip" style="background:var(--brand-soft);color:var(--brand)">وحدة · ${e.acts.length} أنشطة</span><span class="small muted">${esc(e.subject || '')}${e.grade ? ' · الصف ' + esc(e.grade) : ''}</span></span>
+      <b style="font-size:17px;font-weight:600" dir="auto">${esc(e.title)}</b><ol style="margin:0;padding:0;list-style:none;display:flex;gap:6px;flex-wrap:wrap">${e.acts.map((x, i) => { const t = tpl(x.template); return `<li class="chip" style="background:${KINDS[t.kind].soft};color:${KINDS[t.kind].ink}">${i + 1}. ${t.name}</li>`; }).join('')}</ol>
+      <span class="small muted grow" dir="auto">${esc(e.by || '')}</span><div class="row" style="gap:6px"><button class="btn sm pri" data-a="libUseUnit" data-id="${e.id}">استعمل الوحدة</button><button class="btn sm" data-a="libCopyUnit" data-id="${e.id}">عدّل نسخة</button>${own(e) ? `<button class="btn sm ghost danger" data-a="libRemove" data-id="${e.id}">احذف من المكتبة</button>` : ''}</div></div></article>`;
   const list = S.libTab === 'act' ? acts : units;
-  return `<div class="page"><h1>المكتبة</h1>
+  const fsel = (k, label, opts) => `<select class="in" id="libF_${k}" style="width:auto;min-width:130px"><option value="">${label}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="page"><div class="row"><h1 class="grow">المكتبة</h1><span class="small muted">أنشطة ووحدات نشرها المعلمون. استعملها كما هي، أو عدّل نسخة لك.</span></div>
     <div class="tabs" role="tablist"><button class="${S.libTab === 'act' ? 'on' : ''}" data-a="libTab" data-v="act">أنشطة <span class="small muted">${acts.length}</span></button><button class="${S.libTab === 'unit' ? 'on' : ''}" data-a="libTab" data-v="unit">وحدات <span class="small muted">${units.length}</span></button></div>
-    <label style="position:relative"><span style="position:absolute;top:12px;inset-inline-start:12px;color:var(--muted)">${ic('search')}</span><input class="in" id="libQ" type="search" placeholder="ابحث عن موضوع أو كلمة، مثل: حيوانات، الكسور، Unit 3" value="${esc(S.libQ)}" style="padding-inline-start:40px"></label>
-    ${list.length ? `<div class="grid" style="${S.libTab === 'unit' ? 'grid-template-columns:repeat(auto-fill,minmax(320px,1fr))' : ''}">${list.map(S.libTab === 'act' ? card : ucard).join('')}</div>` : '<div class="panel empty">لا نتائج. جرّب كلمة أخرى.</div>'}
+    <div class="row" style="gap:10px"><label style="position:relative;flex:1 1 260px"><span style="position:absolute;top:12px;inset-inline-start:12px;color:var(--muted)">${ic('search')}</span><input class="in" id="libQ" type="search" placeholder="ابحث عن موضوع أو كلمة، مثل: حيوانات، الكسور، Unit 3" value="${esc(S.libQ)}" style="padding-inline-start:40px"></label>
+      ${fsel('subject', 'كل المواد', subjects.map(x => [x, x]))}${fsel('grade', 'كل الصفوف', grades.map(x => [x, 'الصف ' + x]))}${fsel('kind', 'كل الأنواع', Object.entries(KINDS).map(([k, v]) => [k, v.label || v.name || k]))}</div>
+    ${list.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(${S.libTab === 'unit' ? 300 : 240}px,1fr))">${list.map(S.libTab === 'act' ? card : ucard).join('')}</div>` : '<div class="panel empty">لا نتائج. جرّب كلمة أخرى، أو أزل أحد الفلاتر.</div>'}
     <p class="small muted" style="margin:0">"استعمل" ينشئ نسخة لك فوراً وينقلك لمشاركتها. "عدّل نسخة" يفتح نسختك للتعديل. الأصل يبقى كما هو دائماً.</p></div>`;
+}
+// publish to the shared library under the teacher's name
+async function publishModal(kind) {
+  if (!signedIn()) { toast('سجّل دخولك أولاً لتنشر في المكتبة باسمك'); loginModal(false); return; }
+  const src = kind === 'unit' ? S.unit : S.draft;
+  $('#modal').innerHTML = `<div class="overlay" data-a="mclose"><div class="sheet" style="width:min(520px,100%)"><div class="row"><h2 class="grow">انشر في المكتبة</h2><button class="ico" data-a="mclose" aria-label="إغلاق">${ic('x', 16)}</button></div>
+    <p class="small muted" style="margin:0">يراه كل المعلمين في المكتبة باسمك، ويستعملون نسخاً منه. نسختك تبقى عندك كما هي.</p>
+    <label class="field"><span>العنوان</span><input class="in" id="pubTitle" dir="auto" value="${esc(src.title || '')}"></label>
+    <div class="row" style="gap:12px"><label class="field grow"><span>المادة</span><select class="in" id="pubSubject">${['إنجليزي', 'عربي', 'عبري', 'رياضيات', 'علوم', 'تاريخ', 'جغرافيا', 'دين', 'أخرى'].map(x => `<option ${src.subject === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="field"><span>الصف</span><select class="in" id="pubGrade" style="width:110px">${['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${String(src.grade || '') === String(g) ? 'selected' : ''}>${g ? 'الصف ' + g : '—'}</option>`).join('')}</select></label></div>
+    <label class="field"><span>اسمك كما يظهر في المكتبة</span><input class="in" id="pubBy" dir="auto" value="${esc(authorName())}" placeholder="مثال: المعلم إيهاب"></label>
+    <div class="row"><button class="btn pri" data-a="pubDo" data-v="${kind}">${ic('check', 16, 2)}انشر</button><button class="btn" data-a="mclose">إلغاء</button></div></div></div>`;
+}
+async function publishDo(kind) {
+  const src = kind === 'unit' ? S.unit : S.draft, title = $('#pubTitle').value.trim(), by = $('#pubBy').value.trim();
+  if (!title) { toast('اكتب عنواناً'); return; } if (!by) { toast('اكتب اسمك'); return; }
+  DB.setTeacher(by); src.title = title; src.subject = $('#pubSubject').value; src.grade = $('#pubGrade').value; kind === 'unit' ? saveUnit() : saveDraft();
+  const id = src.libId || ('lib-' + uid());
+  const entry = Object.assign(JSON.parse(JSON.stringify(src)), { id, type: kind === 'unit' ? 'unit' : 'act', by, owner: KC.user.id, from: src.id });
+  delete entry.libId;
+  const r = await KC.publish(entry);
+  if (r) { toast(r); return; }
+  src.libId = id; kind === 'unit' ? saveUnit() : saveDraft(); $('#modal').innerHTML = ''; S.libLoaded = false; toast('نُشر في المكتبة باسمك'); render();
 }
 
 // ================= 8. results =================
@@ -737,6 +779,9 @@ document.addEventListener('click', async e => {
       const src = S.draft; let u = a === 'addToUnit' ? DB.unit(id) : { id: uid(), title: src.title || '', subject: 'إنجليزي', grade: '', items: [], acts: [], order: true, testLast: false, settings: {}, by: DB.teacher(), created: Date.now() };
       u.items = [...K.usable(u.items), ...K.cloneItems(K.usable(src.items))]; u.acts.push({ id: uid(), template: src.template, settings: { ...src.settings } }); if (K.tpl(src.template).needs === 'questions') u.content = 'questions'; DB.saveUnit(u); $('#modal').innerHTML = ''; S.unit = u; S.ustep = 3; go('unit'); toast('أضيف إلى الوحدة'); break; }
     case 'libTab': S.libTab = v; render(); break;
+    case 'publish': publishModal(v); break;
+    case 'pubDo': publishDo(v); break;
+    case 'libRemove': if (confirm('احذف هذا من المكتبة؟ نسختك في «أنشطتي» تبقى.')) { const r = await KC.unpublish(id); toast(r || 'حُذف من المكتبة'); S.libLoaded = false; render(); } break;
     case 'libUse': case 'libCopy': { const e2 = libEntries().acts.find(x => x.id === id); const c = K.cloneActivity({ ...e2, title: e2.title }); c.by = DB.teacher(); delete c.type; DB.saveActivity(c); S.draft = c; S.tplFor = 'activity';
       if (a === 'libUse') { S.way = tpl(c.template).print ? 'print' : 'link'; go('use'); toast('نسخة لك جاهزة للمشاركة'); } else { go('edit'); toast('هذه نسختك. الأصل لم يتغير.'); } break; }
     case 'libUseUnit': case 'libCopyUnit': { const e2 = libEntries().units.find(x => x.id === id); const c = K.cloneUnit(e2); c.by = DB.teacher(); delete c.type; DB.saveUnit(c); S.unit = c; S.ustep = a === 'libUseUnit' ? 4 : 2; go('unit'); toast('هذه نسختك. الأصل لم يتغير.'); break; }
@@ -771,6 +816,7 @@ document.addEventListener('change', e => {
   if (el.id === 'uOrder') { S.unit.order = el.checked; saveUnit(); }
   if (el.id === 'uTestLast') { S.unit.testLast = el.checked; saveUnit(); }
   if (el.id === 'resPick') { S.resCode = el.value; S.resSynced = null; render(); }
+  if (el.id && el.id.startsWith('libF_')) { S.libF[el.id.slice(5)] = el.value; render(); return; }
   if (el.id === 'tName') { DB.setTeacher(el.value.trim()); }
   if (el.id === 'picFile') setPicFile(el.files[0]);
 });
