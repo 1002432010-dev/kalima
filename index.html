@@ -60,7 +60,7 @@ function barHTML() {
   }
   const nav = [['my', 'أنشطتي'], ['library', 'المكتبة'], ['results', 'النتائج']];
   return `<button class="logo" data-a="go" data-v="my"><i>K</i>Kalima</button>
-    <nav class="nav" aria-label="القائمة الرئيسية">${nav.map(([k, l]) => `<button class="${S.view === k ? 'on' : ''}" data-a="go" data-v="${k}">${l}</button>`).join('')}</nav>
+    <nav class="nav" aria-label="القائمة الرئيسية">${nav.map(([k, l]) => `<button class="${S.view === k ? 'on' : ''}" data-a="go" data-v="${k}">${l}</button>`).join('')}<button data-a="newCards">بطاقات</button></nav>
     ${acctBtn()}<button class="btn pri" data-a="go" data-v="create">${ic('plus', 18, 2)}إنشاء</button>${KI.picker()}`;
 }
 // teacher account: signed in = work saved on every device and results from every student
@@ -122,7 +122,7 @@ function viewCreate() {
   const step = (n, t, brand) => `<li class="row" style="gap:10px;flex-wrap:nowrap"><span style="width:22px;height:22px;border-radius:50%;background:${brand ? 'var(--brand-soft)' : 'var(--ground)'};color:${brand ? 'var(--brand)' : 'var(--ink)'};display:grid;place-items:center;font-weight:700;font-size:12px;flex:none">${n}</span>${t}</li>`;
   return `<div class="page narrow" style="padding-top:48px">
     <div style="text-align:center;display:flex;flex-direction:column;gap:8px"><h1 style="font-size:32px">ماذا تريد أن تنشئ؟</h1><p class="muted" style="margin:0;font-size:17px">يمكنك إضافة أي نشاط إلى وحدة لاحقاً.</p></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
       <button class="card" data-a="newActivity" style="padding:26px;gap:16px;border:2px solid var(--brand);box-shadow:0 6px 20px rgba(76,61,214,.1)">
         <span style="font-size:24px;font-weight:700">نشاط واحد</span><span class="muted">لعبة، أو تمرين، أو اختبار، أو بطاقات للطباعة.</span>
         <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px">${step(1, 'اختر القالب', 1)}${step(2, 'أدخل الأسئلة أو الكلمات', 1)}${step(3, 'شارك، أو اعرض على اللوح، أو اطبع', 1)}</ol>
@@ -131,6 +131,10 @@ function viewCreate() {
         <span style="font-size:24px;font-weight:700">وحدة تعليمية</span><span class="muted">عدة أنشطة بترتيب، على نفس المحتوى، برابط واحد للطلاب.</span>
         <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px">${step(1, 'أدخل المحتوى مرة واحدة')}${step(2, 'اختر الأنشطة: كم، وأيها، وبأي ترتيب')}${step(3, 'شارك رابط الوحدة')}</ol>
         <span class="btn" style="align-self:flex-start;border-color:var(--ink)">ابدأ وحدة ${ic('next', 16, 2)}</span></button>
+      <button class="card" data-a="newCards" style="padding:26px;gap:16px">
+        <span style="font-size:24px;font-weight:700">بطاقات للطباعة</span><span class="muted">بطاقات كلمات وصور، وأوراق عمل، تنزّلها ملف Word أو تطبعها.</span>
+        <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px">${step(1, 'اكتب الكلمات وأضف الصور')}${step(2, 'اختر شكل البطاقة')}${step(3, 'نزّل Word أو اطبع')}</ol>
+        <span class="btn" style="align-self:flex-start;border-color:var(--ink)">ابدأ البطاقات ${ic('next', 16, 2)}</span></button>
     </div>
     <p class="muted" style="text-align:center;margin:0">تريد شيئاً جاهزاً؟ <a href="#" data-a="go" data-v="library" style="font-weight:600">ابحث في المكتبة</a></p>
   </div>`;
@@ -644,6 +648,7 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'TEXTAREA') return;
   switch (a) {
     case 'go': go(v); break;
+    case 'newCards': { try { const old = JSON.parse(localStorage.getItem('kl:print') || '{}'); localStorage.setItem('kl:print', JSON.stringify(Object.assign(old, { step: 1, title: '', items: [{ id: uid(), text: '', img: '' }] }))); } catch (er) {} location.href = 'print.html'; break; }
     case 'filter': S.filter = v; render(); break;
     case 'newActivity': S.tplFor = 'activity'; S.pick = 'mcq'; S.draft = null; go('tpl'); break;
     case 'newUnit': S.unit = { id: uid(), title: '', subject: 'إنجليزي', grade: '', items: [], acts: [], order: true, testLast: false, settings: {}, content: '', by: DB.teacher(), created: Date.now() }; saveUnit(); S.ustep = 1; go('unit'); setTimeout(() => $('#uTitle') && $('#uTitle').focus(), 30); break;

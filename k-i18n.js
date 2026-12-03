@@ -367,6 +367,8 @@
     ['يبحث بالكلمة الإنجليزية، حتى لو كتبت المعنى بالعربي. وتستطيع وضع صورة بيدك بزر', 'Searches with the English word, even if the meaning is in Arabic. You can also set a picture yourself with the', 'מחפש לפי המילה באנגלית, גם אם הפירוש בערבית. אפשר גם לשים תמונה ידנית בכפתור'],
     ['في خانة الجواب.', 'button in the answer box.', 'בתיבת התשובה.'],
     ['ضع صوراً في الأجوبة تلقائياً', 'Put pictures in the answers automatically', 'הוספת תמונות לתשובות אוטומטית'], ['السؤال: الكلمة', 'Question: the word', 'שאלה: המילה'], ['الأجوبة: الصور', 'Answers: the pictures', 'תשובות: התמונות'],
+    ['بطاقات كلمات وصور، وأوراق عمل، تنزّلها ملف Word أو تطبعها.', 'Word and picture cards and worksheets, as a Word file or printed.', 'כרטיסי מילים ותמונות ודפי עבודה, כקובץ Word או להדפסה.'],
+    ['اكتب الكلمات وأضف الصور', 'Type the words and add pictures', 'הקלידו מילים והוסיפו תמונות'], ['اختر شكل البطاقة', 'Choose the card style', 'בחרו סגנון כרטיס'], ['نزّل Word أو اطبع', 'Download Word or print', 'הורידו Word או הדפיסו'], ['ابدأ البطاقات', 'Start cards', 'התחלת כרטיסים'],
     // new strings (template switch, language)
     ['قوالب أخرى', 'Other templates', 'תבניות אחרות'], ['تتدرّب بقالب آخر. العلامة لا تُرسل للمعلم.', 'Practising with another template. The score is not sent to the teacher.', 'מתרגלים בתבנית אחרת. הציון לא נשלח למורה.'],
     ['العودة للقالب الأصلي', 'Back to the original template', 'חזרה לתבנית המקורית'], ['لغة الواجهة', 'Interface language', 'שפת הממשק'],
