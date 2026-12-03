@@ -227,7 +227,7 @@ const sayOf = it => (it && (it.s || it.q)) || '';
 // play the item: its recorded sound when it has one (letter sounds), otherwise the device voice
 let sndNow = null;
 function sayIt(it) {
-  const k = it && it.au && String(it.au).replace(/^snd:/, ''), src = k && window.K_SOUNDS && window.K_SOUNDS[k];
+  const k = it && it.au && String(it.au).replace(/^snd:/, ''), src = k && (/^(data:|https?:)/.test(k) ? k : window.K_SOUNDS && window.K_SOUNDS[k]);
   if (src) { try { speechSynthesis.cancel(); } catch (e) {} try { if (sndNow) sndNow.pause(); sndNow = new Audio(src); sndNow.play().catch(() => {}); } catch (e) {} return; }
   K.speak(sayOf(it));
 }

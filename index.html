@@ -26,7 +26,7 @@ const $ = s => document.querySelector(s);
 const SVG = {
   plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', next: '<path d="m15 18-6-6 6-6"/>',
   img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
-  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>', up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
   swap: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>', more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
@@ -230,15 +230,52 @@ function itemsEditor(items, needs, owner) {
     ${q ? '<p class="small muted" style="margin:0">الجواب الصحيح في الخانة الخضراء. لتغييره اضغط الدائرة بجانب أي جواب آخر. لكل جواب تستطيع وضع كلمة أو صورة أو الاثنتين. الأجوبة تُخلط للطالب تلقائياً. إذا تركت الأجوبة الخاطئة فارغة، يأخذها Kalima من أجوبة الأسئلة الأخرى.</p>' : ''}</div>`;
 }
 // word + picture, or word + sound: one line per word
+// ---- the teacher's own voice for a word (optional; without it the device reads the word) ----
+const REC = { id: null, mr: null, timer: null };
+const ownVoice = it => it && it.au && !/^snd:/.test(it.au);
+function recBtn(it, owner) {
+  const on = REC.id === it.id;
+  return `<button class="ico" data-a="rec" data-o="${owner}" data-id="${it.id}" aria-label="${on ? 'إيقاف التسجيل' : 'سجّل بصوتك'}" title="${on ? 'إيقاف التسجيل' : 'سجّل بصوتك'}" style="${on ? 'background:var(--bad);color:#fff;border-color:var(--bad)' : ownVoice(it) ? 'color:var(--ok-ink);border-color:var(--ok)' : ''}">${ic('mic', 16)}</button>${ownVoice(it) && !on ? `<button class="ico" data-a="recDel" data-o="${owner}" data-id="${it.id}" aria-label="احذف تسجيلك" title="احذف تسجيلك وارجع للصوت التلقائي" style="width:30px;border:0;background:none;color:var(--muted)">✕</button>` : ''}`;
+}
+const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+// keep the recording in the cloud when possible (short student links); otherwise inside the activity
+async function storeVoice(blob, it) {
+  try {
+    if (window.KC && KC.user) {
+      const ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+      const path = `${KC.user.id}/${it.id}-${Date.now()}.${ext}`;
+      const { error } = await KC.sb.storage.from('voices').upload(path, blob, { contentType: blob.type, upsert: true });
+      if (!error) return KC.sb.storage.from('voices').getPublicUrl(path).data.publicUrl;
+    }
+  } catch (e) {}
+  return blobToData(blob);
+}
+async function recToggle(o, id) {
+  if (REC.mr) { REC.mr.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('هذا المتصفح لا يدعم التسجيل. الصوت التلقائي يعمل.'); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast('اسمح للموقع باستعمال الميكروفون'); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 24000 }, type ? { mimeType: type } : {})), parts = [];
+  mr.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
+  mr.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); clearTimeout(REC.timer); Object.assign(REC, { id: null, mr: null }); render();
+    const blob = new Blob(parts, { type: mr.mimeType || type || 'audio/webm' });
+    if (blob.size < 800) { toast('التسجيل قصير جداً. حاول مرة أخرى'); return; }
+    const it = ownerItems(o).find(x => x.id === id); if (!it) return;
+    it.au = await storeVoice(blob, it); touch(o); render(); K.speak('', it.au); toast('حُفظ صوتك لهذه الكلمة');
+  };
+  Object.assign(REC, { id, mr }); mr.start(); REC.timer = setTimeout(() => mr.state === 'recording' && mr.stop(), 3000); render();
+}
 function wordEditor(items, kind, owner) {
   const pic = kind === 'pic';
   return `<div style="display:flex;flex-direction:column;gap:8px">
     ${pic ? `<div class="panel row" style="padding:10px 14px;background:var(--brand-soft);border-color:var(--brand-line);gap:16px"><b>السؤال: الكلمة</b><span>←</span><b>الأجوبة: الصور</b><span class="small muted grow">يرى الطالب الكلمة، ويختار صورتها من بين صور الكلمات الأخرى. لا تحتاج أن تُدخل خيارات.</span></div>
     <div class="row"><button class="btn sm" data-a="autoPics" data-o="${owner}">${ic('img', 16)}ابحث عن صور تلقائياً</button><span class="small muted">لكل كلمة بلا صورة، من مكتبة الصور المجانية. راجعها بعد ذلك.</span></div>` : ''}
+    ${kind === 'audio' ? `<div class="small muted" style="padding:0 4px">الصوت تلقائي: يقرأ الجهاز كل كلمة. إن أردت، اضغط ${ic('mic', 14)} وسجّل الكلمة بصوتك (حتى 3 ثوانٍ)، واضغط مرة أخرى للإيقاف.</div>` : ''}
     ${items.map((it, i) => `<article class="panel row" style="padding:10px 14px;flex-wrap:nowrap"><span class="muted" style="font-weight:700;width:20px;text-align:center">${i + 1}</span>
       <input class="in grow" dir="auto" data-a="itxt" data-o="${owner}" data-id="${it.id}" data-f="q" value="${esc(it.q)}" placeholder="الكلمة" style="font-size:18px;font-weight:600">
       ${pic ? `<button class="ico" data-a="pic" data-o="${owner}" data-id="${it.id}" data-f="ai" aria-label="صورة" style="width:74px;height:56px;${it.ai ? 'padding:3px' : ''}">${it.ai ? `<span class="frame" style="width:100%;height:100%"><img src="${esc(it.ai)}" alt=""></span>` : ic('img', 22)}</button>`
-        : `<button class="ico" data-a="isay" data-o="${owner}" data-id="${it.id}" aria-label="استمع">${ic('play', 16)}</button>`}
+        : `<button class="ico" data-a="isay" data-o="${owner}" data-id="${it.id}" aria-label="استمع" title="${it.au && !/^snd:/.test(it.au) ? 'صوتك' : 'صوت تلقائي'}">${ic('play', 16)}</button>${kind === 'audio' ? recBtn(it, owner) : ''}`}
       <button class="ico" data-a="idel" data-o="${owner}" data-id="${it.id}" aria-label="حذف">${ic('trash', 16)}</button></article>`).join('')}
     <button class="btn" data-a="iadd" data-o="${owner}" style="border-style:dashed;border-color:#A99FEF;color:var(--brand);min-height:52px">${ic('plus', 18, 2)}كلمة جديدة</button></div>`;
 }
@@ -736,7 +773,9 @@ document.addEventListener('click', async e => {
       S.ustep++; S.lastLink = null; render(); scrollTo(0, 0); break; }
     case 'uKind': S.unit.content = v; saveUnit(); render(); break;
     case 'setKind': setKind(o, v); break;
-    case 'isay': { const it = ownerItems(o).find(x => x.id === id); if (it && it.q) K.speak(it.q); break; }
+    case 'isay': { const it = ownerItems(o).find(x => x.id === id); if (ownVoice(it)) K.speak('', it.au); else if (it && it.q) K.speak(it.q); break; }
+    case 'rec': recToggle(o, id); break;
+    case 'recDel': { const it = ownerItems(o).find(x => x.id === id); if (it) { delete it.au; touch(o); render(); } break; }
     case 'autoPics': autoPics(o); break;
     case 'uManual': setKind('unit', v || 'pairs', true); S.unit.items.push(K.newItem(), K.newItem(), K.newItem()); saveUnit(); render(); { const f = document.querySelector('[data-a=itxt][data-o=unit]'); f && f.focus(); } break;
     case 'pasteInl': { const box = $('#pasteInl'); if (applyPaste(o, box.value)) render(); break; }

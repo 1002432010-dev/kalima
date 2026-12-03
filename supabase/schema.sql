@@ -54,3 +54,14 @@ grant usage on all sequences in schema public to anon, authenticated;
 grant select, insert, update, delete on public.docs to authenticated;
 grant select on public.library to anon, authenticated;
 grant insert, delete on public.library to authenticated;
+
+-- Teachers' recorded voices (optional). Public read so students can hear them; each teacher writes only in their own folder.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('voices', 'voices', true, 200000, array['audio/webm','audio/mp4','audio/ogg','audio/mpeg'])
+on conflict (id) do nothing;
+create policy "voices read" on storage.objects for select using (bucket_id = 'voices');
+create policy "voices write own" on storage.objects for insert to authenticated with check (bucket_id = 'voices' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "voices delete own" on storage.objects for delete to authenticated using (bucket_id = 'voices' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Library: let a teacher update their own published entry (publish currently deletes then inserts).
+create policy "library update own" on public.library for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
